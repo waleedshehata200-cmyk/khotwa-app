@@ -85,8 +85,8 @@ service cloud.firestore {
         && isLevelChangeValid();
       allow delete: if false;
 
-      // أي أدمن يقدر يقرأ ويكتب أي طالب
-      allow read, write: if isAdmin();
+      // أدمن الدعم والمدير العام فقط يقرؤوا ويكتبوا بيانات الطلاب
+      allow read, write: if isSupportAdmin() || isSuperAdmin();
     }
 
     // قائمة الأدمن: يقرأها المدير العام فقط
@@ -100,13 +100,26 @@ service cloud.firestore {
     function isSubscribed() {
       let studentDoc = get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
       return 'subscription' in studentDoc
-        && studentDoc.subscription.status == 'active';
+        && studentDoc.subscription.status == 'active'
+        && (!('expiresAt' in studentDoc.subscription)
+            || studentDoc.subscription.expiresAt == null
+            || studentDoc.subscription.expiresAt > string(request.time));
     }
 
     // هل المادة مميزة (مدفوعة)؟
     function isPremiumSubject(subjectId) {
       let subjectDoc = get(/databases/$(database)/documents/subjects/$(subjectId)).data;
       return 'access' in subjectDoc && subjectDoc.access == 'premium';
+    }
+
+    // هل مرحلة الطالب بتطابق مرحلة المادة؟
+    // لو الطالب مالوش مرحلة (بيانات قديمة) → سماح (fallback)
+    function studentStageInSubject(subjectId) {
+      let studentDoc = get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
+      let subjectDoc = get(/databases/$(database)/documents/subjects/$(subjectId)).data;
+      let studentStage = ('stage' in studentDoc) ? studentDoc.stage : "";
+      let hasStages = 'stages' in subjectDoc;
+      return studentStage == "" || (hasStages && studentStage in subjectDoc.stages);
     }
 
     // المواد الدراسية: الكل يقرأ، مسؤول المحتوى فقط يكتب
@@ -123,10 +136,10 @@ service cloud.firestore {
 
     // محتوى الدروس المحمي (فيديو + PDF):
     // - المواد المجانية: أي مستخدم مسجل يقرأ
-    // - المواد المميزة: أدمن أو مشترك نشط فقط
+    // - المواد المميزة: أدمن أو مشترك نشط + مرحلة الطالب بتطابق المادة
     match /lessonMedia/{lessonId} {
       allow read: if isAdmin() || (isSignedIn() && (
-        !isPremiumSubject(resource.data.subjectId) || isSubscribed()
+        !isPremiumSubject(resource.data.subjectId) || (isSubscribed() && studentStageInSubject(resource.data.subjectId))
       ));
       allow create, update, delete: if isContentAdmin();
     }

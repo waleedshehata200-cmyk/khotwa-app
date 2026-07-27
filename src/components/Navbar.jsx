@@ -118,7 +118,7 @@ function Navbar() {
         </li>
 
         <li className="nav-auth-btn">
-          <a href="/khotwa-app.apk" download className="download-app-btn" onClick={closeMenu}>
+          <a href="https://github.com/waleedshehata200-cmyk/khotwa-app/releases/download/v1.0/app-debug.apk" className="download-app-btn" target="_blank" rel="noopener noreferrer" onClick={closeMenu}>
             📱 تحميل التطبيق
           </a>
           {user ? (
@@ -138,7 +138,7 @@ function Navbar() {
       </ul>
 
       <div className="nav-desktop-auth">
-        <a href="/khotwa-app.apk" download className="download-app-btn">
+        <a href="https://github.com/waleedshehata200-cmyk/khotwa-app/releases/download/v1.0/app-debug.apk" className="download-app-btn" target="_blank" rel="noopener noreferrer">
           📱 تحميل التطبيق
         </a>
         {user ? (

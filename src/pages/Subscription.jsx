@@ -9,6 +9,7 @@ import {
   fetchMySubscriptionRequests,
 } from "../utils/storage";
 import { Loading } from "../components/Loading.jsx";
+import { isSubscriptionActive } from "../utils/studentRepository";
 
 function Subscription() {
   const navigate = useNavigate();
@@ -37,7 +38,7 @@ function Subscription() {
     return <Loading text="جاري تحميل الباقات..." />;
   }
 
-  const isActive = student?.subscription?.status === "active";
+  const isActive = isSubscriptionActive(student);
   const activePlans = plans.filter((p) => p.active !== false);
 
   // فحص هل فيه طلب pending لكل باقة
@@ -281,8 +282,7 @@ function Subscription() {
           }}
         >
           <p>
-            طرق الدفع المدعومة: فودافون كاش، اتصالات كاش، أورانج كاش، بطاقات
-            ائتمانية.
+            طرق الدفع المدعومة: InstaPay.
           </p>
           <p style={{ marginTop: "8px" }}>
             للدفع والتواصل عبر واتساب:{" "}

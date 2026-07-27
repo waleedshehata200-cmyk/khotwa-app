@@ -7,6 +7,7 @@ import {
   completeLesson,
   getStudent,
 } from "../services/studentService";
+import { isSubscriptionActive, canAccessSubject } from "../utils/studentRepository";
 
 function getYouTubeEmbedUrl(url) {
   if (!url) {
@@ -82,10 +83,8 @@ function Lesson() {
 
         // حمّل المحتوى المحمي (فيديو + PDF)
         // - المواد المجانية: أي طالب مسجل يقدر يحمّل
-        // - المواد المميزة: بس المشترك
-        const isPremium = subject?.access === "premium";
-        const isSubscribed = studentData?.subscription?.status === "active";
-        if (!isPremium || isSubscribed) {
+        // - المواد المميزة: بس المشترك اللي مرحلته بتطابق المادة
+        if (canAccessSubject(studentData, subject)) {
           const media = await fetchLessonMedia(lessonId);
           setLessonMedia(media);
         }
@@ -120,9 +119,7 @@ function Lesson() {
     );
   }
 
-  const isPremiumLocked =
-    subject.access === "premium" &&
-    student?.subscription?.status !== "active";
+  const isPremiumLocked = !canAccessSubject(student, subject);
 
   if (isPremiumLocked) {
     return (

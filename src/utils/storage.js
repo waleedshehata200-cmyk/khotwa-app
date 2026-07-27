@@ -8,6 +8,8 @@ export {
   getStudentData,
   saveStudentData,
   checkAchievements,
+  isSubscriptionActive,
+  canAccessSubject,
 } from "./studentRepository.js";
 
 export {

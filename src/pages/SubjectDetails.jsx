@@ -4,6 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import subjectsData from "../data/subjectsData";
 import { fetchPlatformSubjects } from "../utils/storage";
 import { getStudent } from "../services/studentService";
+import { isSubscriptionActive, canAccessSubject } from "../utils/studentRepository";
 import { Loading } from "../components/Loading.jsx";
 
 function SubjectDetails() {
@@ -41,9 +42,7 @@ function SubjectDetails() {
     );
   }
 
-  const isPremiumLocked =
-    subject.access === "premium" &&
-    student?.subscription?.status !== "active";
+  const isPremiumLocked = !canAccessSubject(student, subject);
 
   const units = subject.units || [];
   const totalLessons = units.reduce(

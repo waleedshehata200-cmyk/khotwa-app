@@ -1,33 +1,10 @@
 // src/pages/Profile.jsx
 import { useState, useEffect } from "react";
 import { getStudentData, saveStudentData } from "../utils/storage";
+import { isSubscriptionActive } from "../utils/studentRepository";
+import { stageOptions, getStageFromGrade } from "../utils/educationConstants";
 import { Loading } from "../components/Loading.jsx";
 import "../styles/Profile.css";
-
-const stageOptions = {
-  prep: {
-    label: "المرحلة الإعدادية",
-    grades: [
-      "الصف الأول الإعدادي",
-      "الصف الثاني الإعدادي",
-      "الصف الثالث الإعدادي",
-    ],
-  },
-  secondary: {
-    label: "المرحلة الثانوية",
-    grades: [
-      "الصف الأول الثانوي",
-      "الصف الثاني الثانوي",
-      "الصف الثالث الثانوي",
-    ],
-  },
-};
-
-function getStageFromGrade(grade) {
-  if (!grade) return "secondary";
-  if (grade.includes("إعدادي")) return "prep";
-  return "secondary";
-}
 
 const allAchievements = [
   { key: "firstLesson", icon: "🏁", title: "الخطوة الأولى", desc: "إكمال أول درس بنجاح في المنصة." },
@@ -103,7 +80,7 @@ function Profile() {
   }
 
   const subscriptionLabel =
-    student.subscription?.status === "active"
+    isSubscriptionActive(student)
       ? "🟢 مشترك (Premium)"
       : "🆓 حساب مجاني";
 

@@ -8,8 +8,8 @@ export function getDefaultStudentData() {
   return {
     name: "الطالب",
     email: "",
-    grade: "الصف الأول الثانوي",
-    stage: "secondary",
+    grade: "",
+    stage: "",
 
     completedLessons: 0,
     completedLessonIds: [],
@@ -149,6 +149,31 @@ export async function saveStudentData(data) {
   }
 
   return student;
+}
+
+/**
+ * Returns true only when the student has a subscription with status "active"
+ * AND the expiresAt date (if present) has NOT passed yet.
+ */
+export function isSubscriptionActive(student) {
+  if (student?.subscription?.status !== "active") return false;
+  if (!student.subscription.expiresAt) return true; // no expiry = active forever
+  return new Date(student.subscription.expiresAt) > new Date();
+}
+
+/**
+ * Centralized access check: can this student access this subject?
+ * - Free subjects → always accessible
+ * - Premium subjects → requires active subscription + stage match
+ * - Legacy students (empty stage) → fallback to subscription-only check
+ */
+export function canAccessSubject(student, subject) {
+  if (subject.access !== "premium") return true;
+  if (!isSubscriptionActive(student)) return false;
+  if (student?.stage && Array.isArray(subject.stages) && subject.stages.length > 0) {
+    return subject.stages.includes(student.stage);
+  }
+  return true;
 }
 
 export function checkAchievements(student) {

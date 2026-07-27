@@ -4,6 +4,7 @@ import subjectsData from "../data/subjectsData";
 import quizzesData from "../data/quizzesData";
 import { fetchPlatformSubjects } from "../utils/storage";
 import { completeQuiz, getStudent } from "../services/studentService";
+import { isSubscriptionActive, canAccessSubject } from "../utils/studentRepository";
 import "../styles/Quiz.css";
 
 function normalizeAnswer(text) {
@@ -81,9 +82,7 @@ function Quiz() {
     );
   }
 
-  const isPremiumLocked =
-    subject.access === "premium" &&
-    student?.subscription?.status !== "active";
+  const isPremiumLocked = !canAccessSubject(student, subject);
 
   if (isPremiumLocked) {
     return (
