@@ -1,0 +1,184 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // هل المستخدم مسجل دخول؟
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // بيانات الأدمن للمستخدم الحالي
+    function adminData() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+
+    // هل المستخدم أدمن؟
+    // أي مستخدم له مستند في collection admins يعتبر أدمن
+    function isAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    // دور المستخدم الحالي (الافتراضي: superadmin للأدمنز القداما اللي مالهمش role)
+    function getRole() {
+      let data = adminData();
+      return data != null && 'role' in data ? data.role : "superadmin";
+    }
+
+    // التحقق من دور محدد (يسمح للمدير العام أيضاً)
+    function hasRole(role) {
+      return isAdmin() && (getRole() == role || getRole() == "superadmin");
+    }
+
+    function isSuperAdmin() {
+      return isAdmin() && getRole() == "superadmin";
+    }
+
+    function isContentAdmin() {
+      return hasRole("content_admin");
+    }
+
+    function isSupportAdmin() {
+      return hasRole("support_admin");
+    }
+
+    function isBillingAdmin() {
+      return hasRole("billing_admin");
+    }
+
+    // الحقول التي لا يستطيع الطالب تعديلها أبداً (اشتراك فقط)
+    function protectedStudentFields() {
+      return ['subscription', 'isAdmin'];
+    }
+
+    // التحقق من أن الطالب لم يعدّل الحقول المحمية
+    function protectedFieldsUnchanged() {
+      let subUnchanged = !('subscription' in request.resource.data)
+        || !('subscription' in resource.data)
+        || request.resource.data.subscription == resource.data.subscription;
+      let adminUnchanged = !('isAdmin' in request.resource.data)
+        || !('isAdmin' in resource.data)
+        || request.resource.data.isAdmin == resource.data.isAdmin;
+      return subUnchanged && adminUnchanged;
+    }
+
+    // التحقق من أن الزيادة في XP معقولة (حد أقصى 500 لكل عملية)
+    function isXPChangeValid() {
+      let oldXP = 'xp' in resource.data ? resource.data.xp : 0;
+      let newXP = 'xp' in request.resource.data ? request.resource.data.xp : 0;
+      return newXP >= oldXP && (newXP - oldXP) <= 500;
+    }
+
+    // التحقق من أن الزيادة في المستوى معقولة (حد أقصى +5 لكل عملية)
+    function isLevelChangeValid() {
+      let oldLevel = 'level' in resource.data ? resource.data.level : 1;
+      let newLevel = 'level' in request.resource.data ? request.resource.data.level : 1;
+      return newLevel >= oldLevel && (newLevel - oldLevel) <= 5;
+    }
+
+    // بيانات الطالب: كل طالب يقرأ/يكتب بياناته
+    match /students/{userId} {
+      allow read: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow update: if isSignedIn() && request.auth.uid == userId
+        && protectedFieldsUnchanged()
+        && isXPChangeValid()
+        && isLevelChangeValid();
+      allow delete: if false;
+
+      // أي أدمن يقدر يقرأ ويكتب أي طالب
+      allow read, write: if isAdmin();
+    }
+
+    // قائمة الأدمن: يقرأها المدير العام فقط
+    // كل أدمن يقدر يقرأ مستنده الخاص (للتحقق من دوره)
+    match /admins/{userId} {
+      allow read: if isSuperAdmin() || (isSignedIn() && request.auth.uid == userId);
+      allow create, update, delete: if isSuperAdmin();
+    }
+
+    // هل المستخدم مشترك نشط؟
+    function isSubscribed() {
+      let studentDoc = get(/databases/$(database)/documents/students/$(request.auth.uid)).data;
+      return 'subscription' in studentDoc
+        && studentDoc.subscription.status == 'active';
+    }
+
+    // هل المادة مميزة (مدفوعة)؟
+    function isPremiumSubject(subjectId) {
+      let subjectDoc = get(/databases/$(database)/documents/subjects/$(subjectId)).data;
+      return 'access' in subjectDoc && subjectDoc.access == 'premium';
+    }
+
+    // المواد الدراسية: الكل يقرأ، مسؤول المحتوى فقط يكتب
+    match /subjects/{subjectId} {
+      allow read: if true;
+      allow create, update, delete: if isContentAdmin();
+    }
+
+    // دروس منفصلة
+    match /lessons/{lessonId} {
+      allow read: if true;
+      allow create, update, delete: if isContentAdmin();
+    }
+
+    // محتوى الدروس المحمي (فيديو + PDF):
+    // - المواد المجانية: أي مستخدم مسجل يقرأ
+    // - المواد المميزة: أدمن أو مشترك نشط فقط
+    match /lessonMedia/{lessonId} {
+      allow read: if isAdmin() || (isSignedIn() && (
+        !isPremiumSubject(resource.data.subjectId) || isSubscribed()
+      ));
+      allow create, update, delete: if isContentAdmin();
+    }
+
+    // إجابات الاختبارات المحمية:
+    // محفوظة للأدمن فقط (لـ Cloud Functions مستقبلاً)
+    // التصحيح التلقائي حالياً يستخدم الإجابات في subjects
+    match /quizAnswers/{lessonId} {
+      allow read, create, update, delete: if isContentAdmin();
+    }
+
+    // إجابات الطالب المقدمة للاختبار
+    match /quizSubmissions/{submissionId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.studentId == request.auth.uid);
+      allow create: if isSignedIn() && request.resource.data.studentId == request.auth.uid;
+      allow update: if isAdmin();
+      allow delete: if false;
+    }
+
+    // خطط الاشتراك: الكل يقرأ، مسؤول الاشتراكات فقط يكتب
+    match /subscriptionPlans/{planId} {
+      allow read: if true;
+      allow create, update, delete: if isBillingAdmin();
+    }
+
+    // طلبات الاشتراك: الطالب ينشئ طلب واحد فقط لكل باقة
+    match /subscriptionRequests/{requestId} {
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isSupportAdmin()
+      );
+      allow create: if isSignedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == "pending";
+      allow update, delete: if isSupportAdmin();
+    }
+
+    // إحصائيات المنصة: الكل يقرأ
+    match /stats/{statId} {
+      allow read: if true;
+      allow create: if isSignedIn();
+      allow update: if isSignedIn()
+        && request.resource.data.studentCount == resource.data.studentCount + 1;
+      allow delete: if isSuperAdmin();
+    }
+
+    // سجل الاشتراكات
+    match /subscriptions/{subscriptionId} {
+      allow read: if isSignedIn() && (
+        request.auth.uid == resource.data.userId || isSupportAdmin() || isBillingAdmin()
+      );
+      allow create: if isSignedIn() && request.auth.uid == request.resource.data.userId;
+      allow update, delete: if isSupportAdmin() || isBillingAdmin();
+    }
+  }
+}

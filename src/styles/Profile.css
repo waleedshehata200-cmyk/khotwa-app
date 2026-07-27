@@ -1,0 +1,212 @@
+/* src/styles/Profile.css */
+.profile-container {
+  padding: 30px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* الهيدر العلوي */
+.profile-card-header {
+  display: flex;
+  align-items: center;
+  background: white;
+  padding: 30px;
+  border-radius: 20px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+  margin-bottom: 30px;
+  gap: 20px;
+}
+
+.avatar-container {
+  position: relative;
+  display: inline-block;
+}
+
+.profile-avatar {
+  font-size: 3.5rem;
+  background: #f1f2f6;
+  padding: 15px;
+  border-radius: 50%;
+  border: 3px solid #667eea;
+}
+
+.badge-level-tag {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #764ba2;
+  color: white;
+  font-size: 0.75rem;
+  padding: 3px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-weight: bold;
+}
+
+.profile-main-info h2 {
+  margin-bottom: 5px;
+  color: #1e293b;
+}
+
+.student-grade-text {
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* التقسيم الرئيسي */
+.profile-grid-sections {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 30px;
+}
+
+@media (max-width: 768px) {
+  .profile-grid-sections {
+    grid-template-columns: 1fr;
+  }
+}
+
+.profile-section-box {
+  background: white;
+  padding: 25px;
+  border-radius: 20px;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+}
+
+.profile-section-box h3 {
+  margin-bottom: 20px;
+  color: #1e293b;
+  border-bottom: 2px solid #f1f2f6;
+  padding-bottom: 10px;
+}
+
+/* فورم وبيانات الميكس الشخصي */
+.profile-info-display p {
+  margin-bottom: 15px;
+  font-size: 1.05rem;
+}
+
+.form-group {
+  margin-bottom: 15px;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 5px;
+  font-weight: bold;
+  color: #555;
+}
+
+.form-group input, .form-group select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  font-size: 1rem;
+}
+
+.form-actions-buttons {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.btn-edit, .btn-save {
+  background: #667eea;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+}
+
+.btn-cancel {
+  background: #dc2626;
+  color: white;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+/* كروت التحديات والإنجازات */
+.achievements-list-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+@media (max-width: 992px) {
+  .achievements-list-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.achievement-item-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px;
+  border-radius: 12px;
+  border: 1px solid #e1e8ed;
+  transition: all 0.3s ease;
+}
+
+/* حالة الإنجاز المغلق */
+.achievement-item-card.locked {
+  background: #f8f9fa;
+  opacity: 0.6;
+}
+
+.achievement-item-card.locked .achievement-badge-icon {
+  filter: grayscale(100%);
+  background: #e9ecef;
+}
+
+/* حالة الإنجاز المفتوح المضيء */
+.achievement-item-card.unlocked {
+  background: linear-gradient(to left, #fffdf0, #ffffff);
+  border-color: #f59e0b;
+  box-shadow: 0 4px 10px rgba(245, 158, 11, 0.15);
+}
+
+.achievement-item-card.unlocked .achievement-badge-icon {
+  background: #fef9e7;
+  border: 1px solid #f59e0b;
+}
+
+.achievement-badge-icon {
+  font-size: 2rem;
+  padding: 10px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.achievement-details-text h4 {
+  margin: 0 0 5px 0;
+  color: #1e293b;
+}
+
+.achievement-details-text p {
+  margin: 0 0 5px 0;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.status-tag {
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+
+.unlocked .status-tag { color: #f59e0b; }
+.locked .status-tag { color: #94a3b8; }
+
+.loading {
+  text-align: center;
+  padding: 50px;
+  font-size: 1.5rem;
+}

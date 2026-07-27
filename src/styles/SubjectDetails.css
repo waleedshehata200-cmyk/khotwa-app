@@ -1,0 +1,42 @@
+.page {
+  padding: 60px 10%;
+}
+
+.page h1 {
+  text-align: center;
+  color: #2563eb;
+  margin-bottom: 40px;
+}
+
+.lessons-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 25px;
+}
+
+.lesson-card {
+  background: white;
+  border-radius: 15px;
+  padding: 25px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+  text-align: center;
+}
+
+.lesson-card h3 {
+  margin-bottom: 20px;
+}
+
+.lesson-card button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+
+.lesson-card button:hover {
+  background: #1d4ed8;
+}

@@ -1,0 +1,308 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signOut,
+} from "firebase/auth";
+
+import { auth } from "../utils/firebase";
+import {
+  getDefaultStudentData,
+  saveStudentData,
+  incrementStudentCount,
+} from "../utils/storage";
+
+function Register() {
+  const navigate = useNavigate();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  async function handleRegister(event) {
+    event.preventDefault();
+
+    setIsSubmitting(true);
+    setErrorMsg("");
+    setSuccessMsg("");
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
+
+      const studentData = {
+        ...getDefaultStudentData(),
+        name: name.trim(),
+        email,
+      };
+
+      await saveStudentData(studentData);
+      await incrementStudentCount();
+
+      await sendEmailVerification(userCredential.user);
+      await signOut(auth);
+
+      setSuccessMsg(
+        "تم إنشاء الحساب بنجاح! بعتنالك رابط تفعيل على بريدك الإلكتروني — افتحه (وشوف الـ Spam لو مش لاقيه) وفعّل حسابك، وبعدها سجّل دخولك."
+      );
+
+      setTimeout(() => navigate("/login", { replace: true }), 2000);
+    } catch (error) {
+      console.error("خطأ أثناء إنشاء الحساب:", error);
+      setErrorMsg(
+        "تعذر إنشاء الحساب. تأكد من صحة البريد الإلكتروني وقوة كلمة المرور."
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <main
+      dir="rtl"
+      style={{
+        minHeight: "100vh",
+        display: "flex",
+        justifyContent: "center",
+        alignItems: "center",
+        padding: "20px",
+        background: "#f8fafc",
+        fontFamily: "system-ui, sans-serif",
+      }}
+    >
+      <section
+        style={{
+          width: "100%",
+          maxWidth: "420px",
+          padding: "40px 32px",
+          background: "#fff",
+          border: "1px solid #e2e8f0",
+          borderRadius: "16px",
+          boxShadow: "0 10px 25px rgba(15, 23, 42, 0.08)",
+        }}
+      >
+        <h1
+          style={{
+            margin: "0 0 8px",
+            color: "#1e293b",
+            textAlign: "center",
+            fontSize: "26px",
+          }}
+        >
+          إنشاء حساب جديد
+        </h1>
+
+        <p
+          style={{
+            margin: "0 0 30px",
+            color: "#64748b",
+            textAlign: "center",
+          }}
+        >
+          انضم إلى منصة خطوة وابدأ رحلتك التعليمية.
+        </p>
+
+        <form
+          onSubmit={handleRegister}
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: "18px",
+          }}
+        >
+          <div>
+            <label
+              htmlFor="name"
+              style={{
+                display: "block",
+                marginBottom: "8px",
+                color: "#334155",
+                fontWeight: "600",
+              }}
+            >
+              اسم الطالب
+            </label>
+
+            <input
+              id="name"
+              type="text"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              placeholder="اكتب اسمك الكامل"
+              required
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                padding: "13px",
+                border: "1px solid #cbd5e1",
+                borderRadius: "10px",
+                fontSize: "15px",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="email"
+              style={{
+                display: "block",
+                marginBottom: "8px",
+                color: "#334155",
+                fontWeight: "600",
+              }}
+            >
+              البريد الإلكتروني
+            </label>
+
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="name@example.com"
+              required
+              style={{
+                width: "100%",
+                boxSizing: "border-box",
+                padding: "13px",
+                border: "1px solid #cbd5e1",
+                borderRadius: "10px",
+                fontSize: "15px",
+              }}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="password"
+              style={{
+                display: "block",
+                marginBottom: "8px",
+                color: "#334155",
+                fontWeight: "600",
+              }}
+            >
+              كلمة المرور
+            </label>
+
+            <div style={{ position: "relative" }}>
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="ثمانية أحرف على الأقل"
+                minLength="8"
+                required
+                style={{
+                  width: "100%",
+                  boxSizing: "border-box",
+                  padding: "13px 50px 13px 13px",
+                  border: "1px solid #cbd5e1",
+                  borderRadius: "10px",
+                  fontSize: "15px",
+                }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                style={{
+                  position: "absolute",
+                  right: "8px",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  background: "none",
+                  border: "none",
+                  color: "#64748b",
+                  fontSize: "13px",
+                  fontWeight: "600",
+                  cursor: "pointer",
+                  padding: "6px 8px",
+                  borderRadius: "6px",
+                }}
+              >
+                {showPassword ? "إخفاء" : "إظهار"}
+              </button>
+            </div>
+          </div>
+
+          {errorMsg && (
+            <p
+              style={{
+                color: "#ef4444",
+                fontSize: "14px",
+                textAlign: "center",
+                background: "#fef2f2",
+                padding: "10px",
+                borderRadius: "8px",
+              }}
+            >
+              {errorMsg}
+            </p>
+          )}
+
+          {successMsg && (
+            <p
+              style={{
+                color: "#16a34a",
+                fontSize: "14px",
+                textAlign: "center",
+                background: "#f0fdf4",
+                padding: "10px",
+                borderRadius: "8px",
+              }}
+            >
+              {successMsg}
+            </p>
+          )}
+
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            style={{
+              padding: "14px",
+              border: "none",
+              borderRadius: "10px",
+              background: isSubmitting ? "#94a3b8" : "#16a34a",
+              color: "#fff",
+              fontSize: "16px",
+              fontWeight: "bold",
+              cursor: isSubmitting ? "default" : "pointer",
+              marginTop: "8px",
+            }}
+          >
+            {isSubmitting
+              ? "جارٍ إنشاء الحساب..."
+              : "إنشاء الحساب"}
+          </button>
+        </form>
+
+        <p style={{
+          textAlign: "center",
+          marginTop: "24px",
+          fontSize: "14px",
+          color: "#64748b",
+        }}>
+          عندك حساب بالفعل؟{" "}
+          <Link to="/login" style={{
+            color: "#0284c7",
+            fontWeight: "600",
+            textDecoration: "none",
+          }}>
+            سجّل دخولك
+          </Link>
+        </p>
+      </section>
+    </main>
+  );
+}
+
+export default Register;

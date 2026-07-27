@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">khotwa</string>
+    <string name="title_activity_main">khotwa</string>
+    <string name="package_name">com.khotwa.edu</string>
+    <string name="custom_url_scheme">com.khotwa.edu</string>
+</resources>

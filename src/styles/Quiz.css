@@ -1,0 +1,221 @@
+/* src/styles/Quiz.css */
+.quiz-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 40px 20px;
+  min-height: 80vh;
+}
+
+.quiz-card {
+  background: white;
+  width: 100%;
+  max-width: 700px;
+  padding: 30px;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+}
+
+.quiz-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+  border-bottom: 2px solid #f1f2f6;
+  padding-bottom: 15px;
+}
+
+.quiz-header h2 {
+  font-size: 1.4rem;
+  color: #1e293b;
+  margin: 0;
+}
+
+.question-counter {
+  background: #e3f2fd;
+  color: #007bff;
+  padding: 5px 12px;
+  border-radius: 20px;
+  font-weight: bold;
+  font-size: 0.85rem;
+}
+
+/* شريط تقدم الأسئلة */
+.quiz-progress-bar {
+  background: #eef1f6;
+  height: 8px;
+  border-radius: 10px;
+  margin-bottom: 30px;
+  overflow: hidden;
+}
+
+.quiz-progress-fill {
+  background: linear-gradient(to left, #007bff, #00d2ff);
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+/* قسم عرض السؤال والاختيارات */
+.question-text {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin-bottom: 25px;
+  line-height: 1.6;
+}
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.option-button {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 15px;
+  border: 2px solid #e1e8ed;
+  border-radius: 12px;
+  background: white;
+  cursor: pointer;
+  text-align: right;
+  font-size: 1.05rem;
+  transition: all 0.2s ease;
+}
+
+.option-button:hover {
+  border-color: #007bff;
+  background: #f8fbff;
+}
+
+/* حالة الاختيار النشط */
+.option-button.selected {
+  border-color: #007bff;
+  background: #e3f2fd;
+  box-shadow: 0 4px 12px rgba(0, 123, 255, 0.15);
+}
+
+.option-letter {
+  background: #f1f2f6;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  color: #64748b;
+}
+
+.option-button.selected .option-letter {
+  background: #007bff;
+  color: white;
+}
+
+.option-answer-text {
+  color: #333;
+  font-weight: 500;
+}
+
+/* زر التحرك للأمام */
+.btn-next-question {
+  width: 100%;
+  padding: 14px;
+  background: #20bf6b;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 1.1rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.btn-next-question:hover:not(:disabled) {
+  background: #26de81;
+}
+
+.btn-next-question:disabled {
+  background: #cbd5e1;
+  cursor: not-allowed;
+}
+
+/* شاشة النتيجة النهائية */
+.quiz-result-screen {
+  text-align: center;
+  padding: 20px 0;
+}
+
+.result-icon {
+  font-size: 4rem;
+  margin-bottom: 15px;
+}
+
+.result-sub {
+  color: #64748b;
+  margin-bottom: 25px;
+}
+
+.result-stats-box {
+  background: #f8f9fa;
+  border-radius: 15px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-bottom: 30px;
+}
+
+.res-stat {
+  display: flex;
+  justify-content: space-between;
+  font-size: 1.1rem;
+  border-bottom: 1px dashed #e1e8ed;
+  padding-bottom: 10px;
+}
+
+.res-stat:last-child {
+  border: none;
+  padding: 0;
+}
+
+.res-stat strong {
+  color: #1e293b;
+  font-size: 1.2rem;
+}
+
+.result-actions-buttons {
+  display: flex;
+  gap: 15px;
+}
+
+.btn-return-dashboard {
+  flex: 1;
+  padding: 12px;
+  background: #667eea;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-return-lesson {
+  flex: 1;
+  padding: 12px;
+  background: #f1f2f6;
+  color: #333;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.quiz-error {
+  text-align: center;
+  padding: 50px;
+  font-size: 1.3rem;
+  color: #dc2626;
+}
