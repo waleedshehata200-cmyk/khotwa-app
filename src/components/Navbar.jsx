@@ -4,10 +4,13 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 
 import { auth, db } from "../utils/firebase";
+import { useToast } from "../contexts/useToast.js";
+import { STUDENT_STORAGE_KEY } from "../utils/studentRepository.js";
 import "../styles/Navbar.css";
 
 function Navbar() {
   const navigate = useNavigate();
+  const showToast = useToast();
 
   const [user, setUser] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -38,12 +41,12 @@ function Navbar() {
   async function handleLogout() {
     try {
       await signOut(auth);
-      localStorage.removeItem("studentData");
+      localStorage.removeItem(STUDENT_STORAGE_KEY);
       navigate("/");
       setMenuOpen(false);
     } catch (error) {
       console.error("تعذر تسجيل الخروج:", error);
-      alert("حدث خطأ أثناء تسجيل الخروج.");
+      showToast("حدث خطأ أثناء تسجيل الخروج.", "error");
     }
   }
 
@@ -53,7 +56,7 @@ function Navbar() {
 
   return (
     <nav className="navbar" dir="rtl">
-      <Link to="/" className="logo" onClick={closeMenu}>
+      <Link to="/" className="logo" onClick={closeMenu} aria-label="الصفحة الرئيسية - خطوة">
         خطوة
       </Link>
 
@@ -118,7 +121,7 @@ function Navbar() {
         </li>
 
         <li className="nav-auth-btn">
-          <a href="https://github.com/waleedshehata200-cmyk/khotwa-app/releases/download/v1.0/app-debug.apk" className="download-app-btn" target="_blank" rel="noopener noreferrer" onClick={closeMenu}>
+          <a href="https://github.com/waleedshehata200-cmyk/khotwa-app/releases/download/v1.0/app-debug.apk" className="download-app-btn" target="_blank" rel="noopener noreferrer" onClick={closeMenu} aria-label="تحميل تطبيق أندرويد">
             📱 تحميل التطبيق
           </a>
           {user ? (
@@ -138,7 +141,7 @@ function Navbar() {
       </ul>
 
       <div className="nav-desktop-auth">
-        <a href="https://github.com/waleedshehata200-cmyk/khotwa-app/releases/download/v1.0/app-debug.apk" className="download-app-btn" target="_blank" rel="noopener noreferrer">
+        <a href="https://github.com/waleedshehata200-cmyk/khotwa-app/releases/download/v1.0/app-debug.apk" className="download-app-btn" target="_blank" rel="noopener noreferrer" aria-label="تحميل تطبيق أندرويد">
           📱 تحميل التطبيق
         </a>
         {user ? (

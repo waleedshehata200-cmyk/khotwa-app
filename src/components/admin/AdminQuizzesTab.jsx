@@ -1,9 +1,14 @@
 import { useMemo, useState } from "react";
-import { saveQuizAnswers } from "../../utils/quizAnswersRepository";
+import { saveQuizAnswers, fetchQuizAnswers } from "../../utils/quizAnswersRepository";
+import { saveQuizQuestions } from "../../utils/quizQuestionsRepository";
+import { useToast } from "../../contexts/useToast.js";
+import { generateId } from "../../utils/idGenerator.js";
+import "../../styles/AdminQuizzesTab.css";
 
 const stageLabels = { prep: "الإعدادية", secondary: "الثانوية" };
 
 export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
+  const showToast = useToast();
   const [quizSubjectId, setQuizSubjectId] = useState("");
   const [quizStage, setQuizStage] = useState("");
   const [quizGrade, setQuizGrade] = useState("");
@@ -59,7 +64,7 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
     setOptions((prev) => prev.map((opt, i) => (i === index ? value : opt)));
   }
 
-  function addQuestionsToLesson(newQuestions) {
+  async function addQuestionsToLesson(newQuestions) {
     // احفظ الأسئلة كاملة (مع الإجابات) في subjects
     onSubjectsChange((curr) =>
       curr.map((s) => {
@@ -77,7 +82,8 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
         };
       })
     );
-    // احفظ كمان في collection المحمي (لـ Cloud Functions بعدين)
+
+    // اجمع كل أسئلة الدرس الحالية من subjects
     const allQuestions = [];
     onSubjectsChange((curr) => {
       const subject = curr.find((s) => String(s.id) === String(quizSubjectId));
@@ -91,7 +97,32 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
         });
       }
     });
-    saveQuizAnswers(quizLessonId, allQuestions);
+
+    // subjects مخزنة بدون إجابات — نعيد دمج الإجابات المحفوظة من quizAnswers
+    const existing = await fetchQuizAnswers(quizSubjectId, quizLessonId);
+    const existingById = new Map(existing.map((q) => [String(q.id), q]));
+    const merged = allQuestions.map((q) => {
+      const old = existingById.get(String(q.id));
+      return {
+        ...q,
+        correct: q.correct !== undefined ? q.correct : old?.correct,
+        correctAnswers: q.correctAnswers || old?.correctAnswers || null,
+        modelAnswer: q.modelAnswer || old?.modelAnswer || null,
+      };
+    });
+
+    // أسئلة العرض (بدون إجابات) في collection عام للطلاب
+    const questionsSaved = await saveQuizQuestions(quizSubjectId, quizLessonId, {
+      questions: merged,
+    });
+    // الإجابات الصحيحة في collection محمي للتصحيح الخادمي
+    const answersSaved = await saveQuizAnswers(quizSubjectId, quizLessonId, merged);
+
+    if (questionsSaved && answersSaved) {
+      showToast("تم حفظ أسئلة الاختبار.", "success");
+    } else {
+      showToast("تعذر حفظ الأسئلة. حاول مرة أخرى.", "error");
+    }
   }
 
   function resetCascade() {
@@ -103,11 +134,11 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
     event.preventDefault();
     const validOptions = options.every((o) => o.trim());
     if (!quizSubjectId || !quizLessonId || !questionText.trim() || !validOptions || correctAnswer === "") {
-      alert("أكمل جميع بيانات السؤال أولًا.");
+      showToast("أكمل جميع بيانات السؤال أولًا.", "error");
       return;
     }
     const newQuestion = {
-      id: crypto.randomUUID(),
+      id: generateId(),
       question: questionText.trim(),
       options: options.map((o) => o.trim()),
       correct: Number(correctAnswer),
@@ -116,18 +147,18 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
     setQuestionText("");
     setOptions(["", "", "", ""]);
     setCorrectAnswer("");
-    alert("تمت إضافة السؤال.");
+    showToast("تمت إضافة السؤال.", "success");
   }
 
   function handleAddBulkQuestions(event) {
     event.preventDefault();
     if (!quizSubjectId || !quizLessonId) {
-      alert("اختر المادة والدرس أولًا.");
+      showToast("اختر المادة والدرس أولًا.", "error");
       return;
     }
     const blocks = bulkQuestionsText.split(/\n\s*\n/).map((b) => b.trim()).filter((b) => b.length > 0);
     if (blocks.length === 0) {
-      alert("الصق الأسئلة أولًا.");
+      showToast("الصق الأسئلة أولًا.", "error");
       return;
     }
     const newQuestions = [];
@@ -142,21 +173,32 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
         if (!qText || !ansLine) { errors.push(`إكمال #${blockIndex + 1}: ناقص`); return; }
         const answers = ansLine.replace(/^الإجابة\s*:?\s*/, "").split("/").map((a) => a.trim()).filter(Boolean);
         if (answers.length === 0) { errors.push(`إكمال #${blockIndex + 1}: بلا إجابة`); return; }
-        newQuestions.push({ id: crypto.randomUUID(), type: "fill", question: qText, correctAnswers: answers });
+        newQuestions.push({ id: generateId(), type: "fill", question: qText, correctAnswers: answers });
         return;
       }
       if (firstLine.includes("مقالي")) {
         const qText = lines[1];
         if (!qText) { errors.push(`مقالي #${blockIndex + 1}: ناقص`); return; }
         const modelLine = lines.find((l) => l.startsWith("الإجابة النموذجية"));
-        newQuestions.push({ id: crypto.randomUUID(), type: "essay", question: qText, modelAnswer: modelLine ? modelLine.replace(/^الإجابة النموذجية\s*:?\s*/, "") : "" });
+        newQuestions.push({ id: generateId(), type: "essay", question: qText, modelAnswer: modelLine ? modelLine.replace(/^الإجابة النموذجية\s*:?\s*/, "") : "" });
         return;
       }
-      const optPattern = /^[أابجد][-).]\s*/;
+      const optPattern = /^\(?[أابجدهـ]\)?\s*[-).:]?\s*/;
+      const numPattern = /^\d+[-).]\s*/;
       let qText = "";
       const parsed = [];
       lines.forEach((line) => {
-        if (/^السؤال\b/.test(line)) return;
+       if (/^السؤال\s*:?\s*/.test(line)) {
+  qText = line.replace(/^السؤال\s*:?\s*/, "").trim();
+  return;
+}
+        if (numPattern.test(line)) {
+          // سطر مرقّم مثل "1) ما عاصمة مصر؟" — يعتبر نص السؤال أو عنصراً
+          if (!qText) {
+            qText = line.replace(numPattern, "").trim();
+          }
+          return;
+        }
         if (optPattern.test(line)) {
           const isCorrect = line.includes("✅") || /\(صح\)/.test(line);
           parsed.push({ text: line.replace(optPattern, "").replace(/✅/g, "").replace(/\(صح\)/g, "").trim(), isCorrect });
@@ -165,33 +207,38 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
         if (!qText) qText = line;
       });
       if (!qText) { errors.push(`# ${blockIndex + 1}: بلا سؤال`); return; }
-      if (parsed.length < 2) { errors.push(`# ${blockIndex + 1}: اختيارات ناقصة`); return; }
+      if (parsed.length < 2) { errors.push(`# ${blockIndex + 1}: اختيارات ناقصة (الصيغة: أ) اختيار مع علامة مثل ) أو . أو - أو :)`); return; }
       const correctIdx = parsed.findIndex((o) => o.isCorrect);
       if (correctIdx === -1 || parsed.filter((o) => o.isCorrect).length !== 1) { errors.push(`# ${blockIndex + 1}: حدد إجابة صحيحة واحدة ✅`); return; }
-      newQuestions.push({ id: crypto.randomUUID(), type: "mcq", question: qText, options: parsed.map((o) => o.text), correct: correctIdx });
+      newQuestions.push({ id: generateId(), type: "mcq", question: qText, options: parsed.map((o) => o.text), correct: correctIdx });
     });
     if (newQuestions.length > 0) {
       addQuestionsToLesson(newQuestions);
       setBulkQuestionsText("");
     }
-    alert(errors.length > 0 ? `أُضيف ${newQuestions.length} سؤال.\nمشاكل:\n${errors.join("\n")}` : `أُضيف ${newQuestions.length} سؤال بنجاح.`);
+    if (errors.length > 0) {
+      showToast(`أُضيف ${newQuestions.length} سؤال. مشاكل: ${errors.join(" | ")}`, "error");
+    } else {
+      showToast(`أُضيف ${newQuestions.length} سؤال بنجاح.`, "success");
+    }
   }
 
   return (
     <>
       <h1>إضافة أسئلة الاختبار</h1>
 
-      <form className="admin-form" onSubmit={handleAddBulkQuestions} style={{ marginBottom: "30px" }}>
+      <form className="admin-form" onSubmit={handleAddBulkQuestions}>
         <h3>إضافة أسئلة بالجملة</h3>
-        <p style={{ color: "#64748b", fontSize: "14px", lineHeight: "1.8" }}>
-          اختيارات: السؤال والاختيارات بـ أ ب ج د مع ✅ جنب الصح.<br />
+        <p className="quiz-bulk-instructions">
+          اختيارات: السؤال والاختيارات بـ أ ب ج د (مع ✅ جنب الصح).<br />
+          يقبل كل الصيغ: "أ) ..." أو "أ - ..." أو "أ. ..." أو "أ: ..." أو "1) ..."<br />
           إكمال: "إكمال" في أول سطر، بعده "الإجابة: ...".<br />
           مقالي: "مقالي" في أول سطر.
         </p>
         <div className="form-row">
           <div className="form-group">
-            <label>المرحلة</label>
-            <select value={quizStage} onChange={(e) => { setQuizStage(e.target.value); setQuizGrade(""); resetCascade(); }}>
+            <label htmlFor="quiz-bulk-stage">المرحلة</label>
+            <select id="quiz-bulk-stage" value={quizStage} onChange={(e) => { setQuizStage(e.target.value); setQuizGrade(""); resetCascade(); }}>
               <option value="">-- الكل --</option>
               {availableStages.map((st) => (
                 <option key={st} value={st}>{stageLabels[st] || st}</option>
@@ -199,8 +246,8 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
             </select>
           </div>
           <div className="form-group">
-            <label>الصف</label>
-            <select value={quizGrade} onChange={(e) => { setQuizGrade(e.target.value); resetCascade(); }} disabled={!quizStage}>
+            <label htmlFor="quiz-bulk-grade">الصف</label>
+            <select id="quiz-bulk-grade" value={quizGrade} onChange={(e) => { setQuizGrade(e.target.value); resetCascade(); }} disabled={!quizStage}>
               <option value="">-- الكل --</option>
               {availableGrades.map((g) => (
                 <option key={g} value={g}>{g}</option>
@@ -210,8 +257,8 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
         </div>
         <div className="form-row">
           <div className="form-group">
-            <label>المادة</label>
-            <select value={quizSubjectId} onChange={(e) => { setQuizSubjectId(e.target.value); setQuizLessonId(""); }} disabled={filteredSubjects.length === 0}>
+            <label htmlFor="quiz-bulk-subject">المادة</label>
+            <select id="quiz-bulk-subject" value={quizSubjectId} onChange={(e) => { setQuizSubjectId(e.target.value); setQuizLessonId(""); }} disabled={filteredSubjects.length === 0}>
               <option value="">-- اختر --</option>
               {filteredSubjects.map((s) => (
                 <option key={s.id} value={s.id}>{s.icon} {s.name}</option>
@@ -219,26 +266,30 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
             </select>
           </div>
           <div className="form-group">
-            <label>الدرس</label>
-            <select value={quizLessonId} onChange={(e) => setQuizLessonId(e.target.value)} disabled={!quizSubjectId}>
+            <label htmlFor="quiz-bulk-lesson">الدرس</label>
+            <select id="quiz-bulk-lesson" value={quizLessonId} onChange={(e) => setQuizLessonId(e.target.value)} disabled={!quizSubjectId}>
               <option value="">-- اختر --</option>
               {quizLessons.map((l) => <option key={l.id} value={l.id}>[{l.unitName}] {l.title}</option>)}
             </select>
           </div>
         </div>
         <div className="form-group">
-          <label>الأسئلة</label>
-          <textarea value={bulkQuestionsText} onChange={(e) => setBulkQuestionsText(e.target.value)} placeholder={"ما عاصمة مصر؟\nأ) القاهرة ✅\nب) الإسكندرية\nج) أسوان\nد) الأقصر"} rows="12" />
+          <label htmlFor="quiz-bulk-text">الأسئلة</label>
+          <textarea id="quiz-bulk-text" value={bulkQuestionsText} onChange={(e) => setBulkQuestionsText(e.target.value)} placeholder={"ما عاصمة مصر؟\nأ) القاهرة ✅\nب) الإسكندرية\nج) أسوان\nد) الأقصر"} rows="12" />
+        </div>
+        <div className="form-group">
+          <label htmlFor="quiz-bulk-text">الأسئلة</label>
+          <textarea id="quiz-bulk-text" className="quiz-bulk-textarea" value={bulkQuestionsText} onChange={(e) => setBulkQuestionsText(e.target.value)} placeholder={"ما عاصمة مصر؟\nأ) القاهرة ✅\nب) الإسكندرية\nج) أسوان\nد) الأقصر"} rows="12" />
         </div>
         <button type="submit" className="btn-admin-submit-large">إضافة كل الأسئلة</button>
       </form>
 
-      <h3 style={{ marginTop: "10px" }}>أو سؤال واحد</h3>
+      <h3 className="quiz-section-title">أو سؤال واحد</h3>
       <form className="admin-form" onSubmit={handleAddQuestion}>
         <div className="form-row">
           <div className="form-group">
-            <label>المرحلة</label>
-            <select value={quizStage} onChange={(e) => { setQuizStage(e.target.value); setQuizGrade(""); resetCascade(); }} required>
+            <label htmlFor="quiz-stage">المرحلة</label>
+            <select id="quiz-stage" value={quizStage} onChange={(e) => { setQuizStage(e.target.value); setQuizGrade(""); resetCascade(); }} required>
               <option value="">-- اختر --</option>
               {availableStages.map((st) => (
                 <option key={st} value={st}>{stageLabels[st] || st}</option>
@@ -246,8 +297,8 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
             </select>
           </div>
           <div className="form-group">
-            <label>الصف</label>
-            <select value={quizGrade} onChange={(e) => { setQuizGrade(e.target.value); resetCascade(); }} disabled={!quizStage} required>
+            <label htmlFor="quiz-grade">الصف</label>
+            <select id="quiz-grade" value={quizGrade} onChange={(e) => { setQuizGrade(e.target.value); resetCascade(); }} disabled={!quizStage} required>
               <option value="">-- اختر --</option>
               {availableGrades.map((g) => (
                 <option key={g} value={g}>{g}</option>
@@ -257,8 +308,8 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
         </div>
         <div className="form-row">
           <div className="form-group">
-            <label>المادة</label>
-            <select value={quizSubjectId} onChange={(e) => { setQuizSubjectId(e.target.value); setQuizLessonId(""); }} disabled={filteredSubjects.length === 0} required>
+            <label htmlFor="quiz-subject">المادة</label>
+            <select id="quiz-subject" value={quizSubjectId} onChange={(e) => { setQuizSubjectId(e.target.value); setQuizLessonId(""); }} disabled={filteredSubjects.length === 0} required>
               <option value="">-- اختر --</option>
               {filteredSubjects.map((s) => (
                 <option key={s.id} value={s.id}>{s.icon} {s.name}</option>
@@ -266,26 +317,26 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
             </select>
           </div>
           <div className="form-group">
-            <label>الدرس</label>
-            <select value={quizLessonId} onChange={(e) => setQuizLessonId(e.target.value)} disabled={!quizSubjectId} required>
+            <label htmlFor="quiz-lesson">الدرس</label>
+            <select id="quiz-lesson" value={quizLessonId} onChange={(e) => setQuizLessonId(e.target.value)} disabled={!quizSubjectId} required>
               <option value="">-- اختر --</option>
               {quizLessons.map((l) => <option key={l.id} value={l.id}>[{l.unitName}] {l.title}</option>)}
             </select>
           </div>
         </div>
         <div className="form-group">
-          <label>نص السؤال</label>
-          <input type="text" value={questionText} onChange={(e) => setQuestionText(e.target.value)} placeholder="السؤال هنا" required />
+          <label htmlFor="quiz-question-text">نص السؤال</label>
+          <input type="text" id="quiz-question-text" value={questionText} onChange={(e) => setQuestionText(e.target.value)} placeholder="السؤال هنا" required />
         </div>
         {options.map((opt, i) => (
           <div className="form-group" key={i}>
-            <label>الاختيار {i + 1}</label>
-            <input type="text" value={opt} onChange={(e) => handleOptionChange(i, e.target.value)} required />
+            <label htmlFor={`answer-${i}`}>الاختيار {i + 1}</label>
+            <input type="text" id={`answer-${i}`} value={opt} onChange={(e) => handleOptionChange(i, e.target.value)} required />
           </div>
         ))}
         <div className="form-group">
-          <label>الإجابة الصحيحة</label>
-          <select value={correctAnswer} onChange={(e) => setCorrectAnswer(e.target.value)} required>
+          <label htmlFor="quiz-correct-answer">الإجابة الصحيحة</label>
+          <select id="quiz-correct-answer" value={correctAnswer} onChange={(e) => setCorrectAnswer(e.target.value)} required>
             <option value="">-- اختر --</option>
             <option value="0">الأول</option><option value="1">الثاني</option><option value="2">الثالث</option><option value="3">الرابع</option>
           </select>

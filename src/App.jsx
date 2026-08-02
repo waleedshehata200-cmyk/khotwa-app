@@ -3,6 +3,8 @@ import { Route, Routes } from "react-router-dom";
 
 import MainLayout from "./layouts/MainLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
+import ScrollToTop from "./components/ScrollToTop";
+import NotFound from "./pages/NotFound";
 
 // صفحات تُحمَّل مباشرة (خفيفة)
 import Home from "./pages/Home";
@@ -40,8 +42,10 @@ function PageLoader() {
 
 function App() {
   return (
-    <Suspense fallback={<PageLoader />}>
-      <Routes>
+    <>
+      <ScrollToTop />
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
         <Route
           path="/"
           element={
@@ -81,9 +85,11 @@ function App() {
         <Route
           path="/subject/:subjectId/lesson/:lessonId/quiz"
           element={
-            <MainLayout>
-              <Quiz />
-            </MainLayout>
+            <ProtectedRoute>
+              <MainLayout>
+                <Quiz />
+              </MainLayout>
+            </ProtectedRoute>
           }
         />
 
@@ -127,9 +133,11 @@ function App() {
         <Route
           path="/subscription"
           element={
-            <MainLayout>
-              <Subscription />
-            </MainLayout>
+            <ProtectedRoute>
+              <MainLayout>
+                <Subscription />
+              </MainLayout>
+            </ProtectedRoute>
           }
         />
 
@@ -137,28 +145,13 @@ function App() {
           path="*"
           element={
             <MainLayout>
-              <main
-                dir="rtl"
-                style={{
-                  minHeight: "50vh",
-                  display: "grid",
-                  placeItems: "center",
-                  padding: "40px",
-                  textAlign: "center",
-                }}
-              >
-                <div>
-                  <h1>الصفحة غير موجودة</h1>
-                  <p>
-                    الرابط الذي طلبته غير متاح في منصة خطوة.
-                  </p>
-                </div>
-              </main>
+              <NotFound />
             </MainLayout>
           }
         />
       </Routes>
-    </Suspense>
+      </Suspense>
+    </>
   );
 }
 

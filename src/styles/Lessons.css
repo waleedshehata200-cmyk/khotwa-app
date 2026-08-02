@@ -1,0 +1,21 @@
+@import "./variables.css";
+
+.page {
+  padding: var(--space-8) var(--content-padding);
+  max-width: var(--content-max);
+  margin: 0 auto;
+}
+
+.page h1 {
+  text-align: center;
+  color: var(--color-primary);
+  margin-bottom: var(--space-8);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+}
+
+@media (max-width: 768px) {
+  .page {
+    padding: var(--space-5) var(--space-4);
+  }
+}

@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import subjectsData from "../data/subjectsData";
-import samplePdf from "../pdfs/sample.pdf";
 import { fetchPlatformSubjects, fetchLessonMedia } from "../utils/storage";
 import {
   completeLesson,
   getStudent,
 } from "../services/studentService";
-import { isSubscriptionActive, canAccessSubject } from "../utils/studentRepository";
+import { canAccessSubject } from "../utils/studentRepository";
+import { useToast } from "../contexts/useToast.js";
+import "../styles/Lessons.css";
 
 function getYouTubeEmbedUrl(url) {
   if (!url) {
@@ -30,7 +31,7 @@ function getYouTubeEmbedUrl(url) {
         ? `https://www.youtube.com/embed/${videoId}`
         : null;
     }
-  } catch (error) {
+  } catch {
     return null;
   }
 
@@ -40,6 +41,7 @@ function getYouTubeEmbedUrl(url) {
 function Lesson() {
   const { subjectId, lessonId } = useParams();
   const navigate = useNavigate();
+  const showToast = useToast();
 
   const [loading, setLoading] = useState(true);
   const [isCompleted, setIsCompleted] = useState(false);
@@ -85,7 +87,7 @@ function Lesson() {
         // - المواد المجانية: أي طالب مسجل يقدر يحمّل
         // - المواد المميزة: بس المشترك اللي مرحلته بتطابق المادة
         if (canAccessSubject(studentData, subject)) {
-          const media = await fetchLessonMedia(lessonId);
+          const media = await fetchLessonMedia(subjectId, lessonId);
           setLessonMedia(media);
         }
       } catch (error) {
@@ -96,7 +98,7 @@ function Lesson() {
     }
 
     loadCompletionState();
-  }, [subjectId, lessonId]);
+  }, [subjectId, lessonId, subject]);
 
   if (!subject) {
     return <h2 className="page">المادة غير موجودة.</h2>;
@@ -195,22 +197,22 @@ function Lesson() {
       setIsCompleted(true);
 
       if (result.alreadyCompleted) {
-        alert("هذا الدرس مُسجّل كمكتمل بالفعل.");
+        showToast("هذا الدرس مُسجّل كمكتمل بالفعل.", "info");
         return;
       }
 
       let message =
-        `أحسنت! حصلت على ${result.xpEarned} XP.\n` +
+        `أحسنت! حصلت على ${result.xpEarned} XP. ` +
         `المستوى الحالي: ${result.student.level}`;
 
       if (result.leveledUp) {
-        message += "\nمبروك، ارتقيت إلى مستوى جديد!";
+        message += " — مبروك، ارتقيت إلى مستوى جديد!";
       }
 
-      alert(message);
+      showToast(message, "success", 4000);
     } catch (error) {
       console.error("تعذر حفظ تقدم الدرس:", error);
-      alert("حدث خطأ أثناء حفظ تقدمك. حاول مرة أخرى.");
+      showToast("حدث خطأ أثناء حفظ تقدمك. حاول مرة أخرى.", "error");
     }
   }
 
@@ -224,7 +226,7 @@ function Lesson() {
   const pdfLink =
     lessonMedia?.pdf && lessonMedia.pdf !== "#"
       ? lessonMedia.pdf
-      : samplePdf;
+      : null;
 
   return (
     <main
@@ -303,21 +305,24 @@ function Lesson() {
           flexWrap: "wrap",
         }}
       >
-        <a href={pdfLink} download>
-          <button
-            type="button"
+        {pdfLink && (
+          <a
+            href={pdfLink}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
             style={{
               padding: "10px 20px",
               background: "#2563eb",
               color: "#fff",
-              border: "none",
               borderRadius: "8px",
-              cursor: "pointer",
+              textDecoration: "none",
+              display: "inline-block",
             }}
           >
             تحميل ملف PDF
-          </button>
-        </a>
+          </a>
+        )}
 
         <button
           type="button"

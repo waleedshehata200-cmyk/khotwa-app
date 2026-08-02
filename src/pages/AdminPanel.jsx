@@ -6,7 +6,7 @@ import {
   saveSubjectToPlatform,
   deleteSubjectFromPlatform,
 } from "../utils/storage";
-import { useAdminRole } from "../contexts/AdminRoleContext.jsx";
+import { useAdminRole } from "../contexts/useAdminRole.js";
 import { getAllowedTabs, canManageAdmins } from "../utils/adminPermissions.js";
 import "../styles/AdminPanel.css";
 
@@ -65,17 +65,28 @@ function AdminPanel() {
       return;
     }
 
-    savePlatformSubjects(subjects);
-    subjects.forEach((subject) => saveSubjectToPlatform(subject));
+    const prev = prevSubjectsRef.current || [];
+    const prevById = new Map(prev.map((s) => [String(s.id), s]));
+    const currentById = new Map(subjects.map((s) => [String(s.id), s]));
 
-    // Detect deleted subjects and remove them from Firestore
-    const prevIds = new Set((prevSubjectsRef.current || []).map((s) => String(s.id)));
-    const currentIds = new Set(subjects.map((s) => String(s.id)));
-    prevIds.forEach((id) => {
-      if (!currentIds.has(id)) {
-        deleteSubjectFromPlatform(id);
+    // احفظ فقط المواد المتغيرة فعلاً (منع إعادة كتابة كل المواد في كل تعديل)
+    subjects.forEach((subject) => {
+      const oldSubject = prevById.get(String(subject.id));
+      if (!oldSubject || JSON.stringify(oldSubject) !== JSON.stringify(subject)) {
+        saveSubjectToPlatform(subject);
       }
     });
+
+    // حذف المواد المحذوفة من Firestore
+    prev.forEach((s) => {
+      if (!currentById.has(String(s.id))) {
+        deleteSubjectFromPlatform(s.id);
+      }
+    });
+
+    // احفظ القائمة الكاملة محلياً كـ cache
+    savePlatformSubjects(subjects);
+
     prevSubjectsRef.current = subjects;
   }, [subjects, dataLoaded]);
 

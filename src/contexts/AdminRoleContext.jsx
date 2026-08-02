@@ -1,6 +1,5 @@
-import { createContext, useContext, useState } from "react";
-
-const AdminRoleContext = createContext(null);
+import { useState } from "react";
+import { AdminRoleContext } from "./adminRoleContext.js";
 
 export function AdminRoleProvider({ children, role }) {
   const [adminRole, setAdminRole] = useState(role);
@@ -10,14 +9,6 @@ export function AdminRoleProvider({ children, role }) {
       {children}
     </AdminRoleContext.Provider>
   );
-}
-
-export function useAdminRole() {
-  const context = useContext(AdminRoleContext);
-  if (!context) {
-    return { adminRole: null, setAdminRole: () => {} };
-  }
-  return context;
 }
 
 export default AdminRoleContext;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchAdmins, setAdminRole, removeAdmin } from "../../utils/storage";
 import { ADMIN_ROLES } from "../../utils/adminPermissions.js";
+import "../../styles/AdminManagementTab.css";
 
 export default function AdminManagementTab() {
   const [admins, setAdmins] = useState([]);
@@ -65,15 +66,16 @@ export default function AdminManagementTab() {
     <>
       <h1>إدارة الأدمنز</h1>
 
-      <form className="admin-form" onSubmit={handleAddAdmin} style={{ marginBottom: "30px" }}>
+      <form className="admin-form" onSubmit={handleAddAdmin}>
         <h3>إضافة أدمن جديد</h3>
-        <p style={{ color: "#64748b", fontSize: "14px", lineHeight: "1.8" }}>
+        <p className="management-intro">
           أدخل معرّف المستخدم (UID) من Firebase Auth، ثم اختر الدور المناسب.
         </p>
-        <div className="form-row">
-          <div className="form-group" style={{ flex: 2 }}>
-            <label>معرّف المستخدم (UID)</label>
+        <div className="form-row-flex">
+          <div className="form-group">
+            <label htmlFor="admin-uid">معرّف المستخدم (UID)</label>
             <input
+              id="admin-uid"
               type="text"
               value={newUserId}
               onChange={(e) => setNewUserId(e.target.value)}
@@ -81,9 +83,9 @@ export default function AdminManagementTab() {
               required
             />
           </div>
-          <div className="form-group" style={{ flex: 1 }}>
-            <label>الدور</label>
-            <select value={newRole} onChange={(e) => setNewRole(e.target.value)} required>
+          <div className="form-group">
+            <label htmlFor="admin-role">الدور</label>
+            <select id="admin-role" value={newRole} onChange={(e) => setNewRole(e.target.value)} required>
               {Object.entries(ADMIN_ROLES).map(([key, config]) => (
                 <option key={key} value={key}>{config.label}</option>
               ))}
@@ -94,21 +96,21 @@ export default function AdminManagementTab() {
       </form>
 
       {errorMsg && (
-        <div className="admin-alert admin-alert-error" style={{ marginBottom: "16px" }}>
+        <div className="admin-alert admin-alert-error">
           {errorMsg}
         </div>
       )}
       {successMsg && (
-        <div className="admin-alert admin-alert-success" style={{ marginBottom: "16px" }}>
+        <div className="admin-alert admin-alert-success">
           {successMsg}
         </div>
       )}
 
       <h3>قائمة الأدمنز</h3>
       {loading ? (
-        <p style={{ color: "#64748b" }}>جاري التحميل...</p>
+        <p className="loading-state">جاري التحميل...</p>
       ) : admins.length === 0 ? (
-        <p style={{ color: "#64748b" }}>لا يوجد أدمنز مسجلين.</p>
+        <p className="empty-state">لا يوجد أدمنز مسجلين.</p>
       ) : (
         <div className="admin-table-wrapper">
           <table className="admin-table">
@@ -123,13 +125,13 @@ export default function AdminManagementTab() {
             <tbody>
               {admins.map((admin) => (
                 <tr key={admin.id}>
-                  <td style={{ fontFamily: "monospace", fontSize: "13px" }}>{admin.id}</td>
+                  <td><code>{admin.id}</code></td>
                   <td>{ADMIN_ROLES[admin.role]?.label || admin.role}</td>
                   <td>{ADMIN_ROLES[admin.role]?.description || "—"}</td>
                   <td>
                     <button
                       type="button"
-                      className="btn-admin-delete"
+                      className="btn-delete"
                       onClick={() => handleRemoveAdmin(admin.id)}
                     >
                       إزالة

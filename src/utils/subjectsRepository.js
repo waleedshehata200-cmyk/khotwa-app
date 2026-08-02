@@ -2,12 +2,12 @@
 import { db } from "./firebase.js";
 import {
   doc,
-  getDoc,
   setDoc,
   collection,
   getDocs,
   deleteDoc,
 } from "firebase/firestore";
+import { generateId } from "./idGenerator.js";
 
 export const PLATFORM_SUBJECTS_STORAGE_KEY = "platformSubjects";
 const SUBJECTS_COLLECTION = "subjects";
@@ -38,6 +38,67 @@ export function savePlatformSubjects(subjects) {
 
 export function resetPlatformSubjects() {
   localStorage.removeItem(PLATFORM_SUBJECTS_STORAGE_KEY);
+}
+
+// ==================== Pure helpers ====================
+
+// يزيل إجابات الاختبارات من المادة قبل حفظها في Firestore.
+// الإجابات تُحفظ فقط في quizAnswers (collection محمي) — لا تصل للعميل أبداً.
+export function stripQuizAnswersFromSubject(subject) {
+  return {
+    ...subject,
+    units: (subject.units || []).map((unit) => ({
+      ...unit,
+      lessons: (unit.lessons || []).map((lesson) => ({
+        ...lesson,
+        quiz: (lesson.quiz || []).map((q) => {
+          const safe = { ...q };
+          delete safe.correct;
+          delete safe.correctAnswers;
+          delete safe.modelAnswer;
+          return safe;
+        }),
+      })),
+    })),
+  };
+}
+
+// يشتق المراحل من الصفوف المختارة
+export function deriveStages(grades) {
+  const stages = [];
+  if (grades.some((g) => g.includes("إعدادي"))) stages.push("prep");
+  if (grades.some((g) => g.includes("ثانوي"))) stages.push("secondary");
+  return stages;
+}
+
+// يبني مادة جديدة من بيانات النموذج (إضافة أو تعديل)
+export function buildSubjectFromForm({
+  name,
+  icon,
+  description,
+  grades,
+  status,
+  access,
+}) {
+  return {
+    id: generateId(),
+    name: name.trim(),
+    icon,
+    description: description.trim(),
+    stages: deriveStages(grades),
+    grades,
+    status,
+    access,
+    units: [],
+    lessons: [],
+  };
+}
+
+// يحدّث مادة في قائمة المواد مع الحفاظ على بقية الحقول (وحدات، دروس...)
+export function updateSubjectInList(subjects, subjectId, patch) {
+  return subjects.map((s) =>
+    String(s.id) === String(subjectId) ? { ...s, ...patch } : s
+  );
 }
 
 // ==================== Migration ====================
@@ -90,9 +151,10 @@ export async function fetchPlatformSubjects(initialSubjects) {
       // محاولة تهيئة أولية — ستنجح لو المستخدم أدمن
       try {
         await Promise.all(
-          initialSubjects.map((subject) =>
-            setDoc(doc(db, SUBJECTS_COLLECTION, String(subject.id)), subject)
-          )
+          initialSubjects.map(async (subject) => {
+            // نسخة احتياطية للإجابات في quizAnswers ثم حفظ مادة مجردة من الإجابات
+            await saveSubjectToPlatform(subject);
+          })
         );
       } catch (seedError) {
         // لو مش أدمن، التهيئة ستفشل — نستخدم البيانات الأولية كـ fallback مؤقت
@@ -125,7 +187,25 @@ export function invalidateSubjectsCache() {
 
 export async function saveSubjectToPlatform(subject) {
   try {
-    await setDoc(doc(db, SUBJECTS_COLLECTION, String(subject.id)), subject);
+    // نسخة احتياطية: انقل أي إجابات متبقية إلى quizAnswers (محمي) قبل التجريد
+    const { saveQuizAnswers } = await import("./quizAnswersRepository.js");
+    const lessonAnswers = [];
+    (subject.units || []).forEach((unit) => {
+      (unit.lessons || []).forEach((lesson) => {
+        const quiz = lesson.quiz || [];
+        if (quiz.length > 0) {
+          lessonAnswers.push({ lessonId: lesson.id, quiz });
+        }
+      });
+    });
+    await Promise.all(
+      lessonAnswers.map((entry) =>
+        saveQuizAnswers(subject.id, entry.lessonId, entry.quiz)
+      )
+    );
+
+    // نزيل إجابات الاختبارات — الإجابات تبقى في quizAnswers (محمي) فقط
+    await setDoc(doc(db, SUBJECTS_COLLECTION, String(subject.id)), stripQuizAnswersFromSubject(subject));
     invalidateSubjectsCache();
   } catch (error) {
     console.error("تعذر حفظ المادة في Firebase:", error);

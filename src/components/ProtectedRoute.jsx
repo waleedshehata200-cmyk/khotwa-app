@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { onAuthStateChanged } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 
@@ -7,6 +7,7 @@ import { auth, db } from "../utils/firebase.js";
 import { AdminRoleProvider } from "../contexts/AdminRoleContext.jsx";
 
 function ProtectedRoute({ children, requireAdmin = false }) {
+  const location = useLocation();
   const [firebaseUser, setFirebaseUser] = useState(null);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -80,7 +81,7 @@ function ProtectedRoute({ children, requireAdmin = false }) {
 
   // الدخول يكون من Firebase Auth فقط — بدون localStorage
   if (!firebaseUser) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
   if (requireAdmin && !isAdmin) {

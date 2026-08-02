@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { auth } from "../utils/firebase";
 import {
   signInWithEmailAndPassword,
@@ -10,6 +10,7 @@ import {
 
 function Login() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -40,7 +41,8 @@ function Login() {
         return;
       }
 
-      navigate("/dashboard", { replace: true });
+      const from = location.state?.from?.pathname || "/dashboard";
+      navigate(from, { replace: true });
     } catch (error) {
       console.error("خطأ في تسجيل الدخول:", error);
       setErrorMsg("خطأ في البريد الإلكتروني أو كلمة المرور.");
@@ -76,7 +78,6 @@ function Login() {
         alignItems: "center",
         height: "100vh",
         backgroundColor: "#f8fafc",
-        fontFamily: "system-ui, -apple-system, sans-serif",
         direction: "rtl",
         padding: "20px",
       }}
@@ -122,6 +123,7 @@ function Login() {
         >
           <div style={{ textAlign: "right" }}>
             <label
+              htmlFor="login-email"
               style={{
                 display: "block",
                 marginBottom: "8px",
@@ -133,6 +135,7 @@ function Login() {
               البريد الإلكتروني
             </label>
             <input
+              id="login-email"
               type="email"
               placeholder="name@example.com"
               value={email}
@@ -146,13 +149,13 @@ function Login() {
                 fontSize: "15px",
                 boxSizing: "border-box",
                 backgroundColor: "#f8fafc",
-                outline: "none",
               }}
             />
           </div>
 
           <div style={{ textAlign: "right" }}>
             <label
+              htmlFor="login-password"
               style={{
                 display: "block",
                 marginBottom: "8px",
@@ -165,6 +168,7 @@ function Login() {
             </label>
             <div style={{ position: "relative" }}>
               <input
+                id="login-password"
                 type={showPassword ? "text" : "password"}
                 placeholder="••••••••"
                 value={password}
@@ -178,7 +182,6 @@ function Login() {
                   fontSize: "15px",
                   boxSizing: "border-box",
                   backgroundColor: "#f8fafc",
-                  outline: "none",
                 }}
               />
               <button
@@ -292,6 +295,21 @@ function Login() {
             }}
           >
             أنشئ حساب جديد
+          </Link>
+        </p>
+        <p
+          style={{
+            textAlign: "center",
+            marginTop: "12px",
+            fontSize: "13px",
+            color: "#94a3b8",
+          }}
+        >
+          <Link
+            to="/"
+            style={{ color: "#64748b", textDecoration: "underline" }}
+          >
+            العودة للرئيسية
           </Link>
         </p>
       </div>

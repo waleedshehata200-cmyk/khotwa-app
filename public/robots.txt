@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://khotwa-edu.web.app/sitemap.xml

@@ -87,7 +87,6 @@ function Register() {
         alignItems: "center",
         padding: "20px",
         background: "#f8fafc",
-        fontFamily: "system-ui, sans-serif",
       }}
     >
       <section
@@ -441,6 +440,18 @@ function Register() {
             textDecoration: "none",
           }}>
             سجّل دخولك
+          </Link>
+        </p>
+        <p
+          style={{
+            textAlign: "center",
+            marginTop: "12px",
+            fontSize: "13px",
+            color: "#94a3b8",
+          }}
+        >
+          <Link to="/" style={{ color: "#64748b", textDecoration: "underline" }}>
+            العودة للرئيسية
           </Link>
         </p>
       </section>

@@ -1,0 +1,33 @@
+@import "../styles/variables.css";
+
+/* ── Admin Quizzes Tab ── */
+
+.quiz-bulk-instructions {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  margin: 0 0 var(--space-5);
+}
+
+.quiz-section-title {
+  margin: var(--space-6) 0 var(--space-4);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--text-primary);
+}
+
+.quiz-bulk-textarea {
+  min-height: 200px;
+  resize: vertical;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .admin-form {
+    padding: var(--space-4);
+  }
+
+  .form-row {
+    grid-template-columns: 1fr;
+  }
+}

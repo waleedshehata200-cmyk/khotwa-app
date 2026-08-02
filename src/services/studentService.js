@@ -3,8 +3,35 @@ import {
   getStudentData,
   saveStudentData,
 } from "../utils/storage";
+import subjectsData from "../data/subjectsData";
 
 const LESSON_XP = 50;
+
+/**
+ * يحدّث سلسلة الأيام المتتالية (streak) عند أي نشاط دراسة.
+ * - نفس اليوم: لا تغيير
+ * - الأمس: +1
+ * - انقطاع أطول: يعيد الاحتساب من 1
+ */
+export function updateStudyStreak(student) {
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+
+  if (student.lastStudyDate === todayStr) {
+    return student;
+  }
+
+  if (student.lastStudyDate) {
+    const last = new Date(student.lastStudyDate);
+    const diffDays = Math.round((today - last) / (1000 * 60 * 60 * 24));
+    student.studyStreak = diffDays === 1 ? (student.studyStreak || 0) + 1 : 1;
+  } else {
+    student.studyStreak = 1;
+  }
+
+  student.lastStudyDate = todayStr;
+  return student;
+}
 
 export async function getStudent() {
   return getStudentData();
@@ -51,7 +78,8 @@ export async function completeLesson(subjectId, lessonId) {
 
   const { leveledUp } = addXP(student, LESSON_XP);
 
-  checkAchievements(student);
+  updateStudyStreak(student);
+  checkAchievements(student, subjectsData);
 
   const savedStudent = await updateStudent(student);
 
@@ -111,7 +139,8 @@ export async function completeQuiz(
 
   const { leveledUp } = addXP(student, xpEarned);
 
-  checkAchievements(student);
+  updateStudyStreak(student);
+  checkAchievements(student, subjectsData);
 
   const savedStudent = await updateStudent(student);
 

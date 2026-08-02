@@ -10,9 +10,11 @@ import {
 } from "../utils/storage";
 import { Loading } from "../components/Loading.jsx";
 import { isSubscriptionActive } from "../utils/studentRepository";
+import { useToast } from "../contexts/useToast.js";
 
 function Subscription() {
   const navigate = useNavigate();
+  const showToast = useToast();
   const [user, setUser] = useState(null);
   const [student, setStudent] = useState(null);
   const [plans, setPlans] = useState([]);
@@ -57,14 +59,15 @@ function Subscription() {
     try {
       const result = await createSubscriptionRequest(plan.id);
       if (result.status === "already_pending") {
-        alert(
-          "لديك طلب اشتراك معلق بالفعل لهذه الباقة.\nسيتم مراجعته وتفعيله قريبًا."
+        showToast(
+          "لديك طلب اشتراك معلق بالفعل لهذه الباقة. سيتم مراجعته وتفعيله قريبًا.",
+          "info"
         );
       } else if (result.status === "pending") {
-        alert(
-          `تم إرسال طلب الاشتراك في باقة ${plan.name} بنجاح!\n\n` +
-            "سيتم مراجعة طلبك وتفعيل الاشتراك خلال 24 ساعة.\n" +
-            "سنتواصل معك عبر البريد الإلكتروني."
+        showToast(
+          `تم إرسال طلب الاشتراك في باقة ${plan.name} بنجاح! سيتم مراجعة طلبك وتفعيل الاشتراك خلال 24 ساعة.`,
+          "success",
+          5000
         );
         // تحديث قائمة الطلبات
         setMyRequests((prev) => [
@@ -73,7 +76,8 @@ function Subscription() {
         ]);
       }
     } catch (error) {
-      alert("حدث خطأ أثناء إرسال الطلب. حاول مرة أخرى.");
+      console.error("تعذر إرسال طلب الاشتراك:", error);
+      showToast("حدث خطأ أثناء إرسال الطلب. حاول مرة أخرى.", "error");
     } finally {
       setSubmitting(null);
     }
@@ -117,7 +121,11 @@ function Subscription() {
             <p style={{ color: "#16a34a", fontWeight: "bold" }}>
               🎉 أنت مشترك حالياً! ينتهي اشتراكك في{" "}
               {student.subscription?.expiresAt
-                ? new Date(student.subscription.expiresAt).toLocaleDateString("ar-EG")
+                ? new Date(
+                    student.subscription.expiresAt.toDate
+                      ? student.subscription.expiresAt.toDate()
+                      : student.subscription.expiresAt
+                  ).toLocaleDateString("ar-EG")
                 : "تاريخ غير محدد"}
             </p>
           </div>
@@ -283,6 +291,9 @@ function Subscription() {
         >
           <p>
             طرق الدفع المدعومة: InstaPay.
+          </p>
+          <p style={{ marginTop: "8px", fontWeight: "bold", color: "#334155" }}>
+            🔢 رقم InstaPay: سيُرسل لك عبر واتساب بعد إنشاء طلب الاشتراك.
           </p>
           <p style={{ marginTop: "8px" }}>
             للدفع والتواصل عبر واتساب:{" "}

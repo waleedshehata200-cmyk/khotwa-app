@@ -168,6 +168,10 @@ function Home() {
               src="/hero-banner.jpg"
               alt="طالب يصعد سلالم خطوة نحو المستقبل"
               className="hero-banner-image"
+              width="1408"
+              height="768"
+              fetchpriority="high"
+              decoding="async"
             />
           </div>
         </div>

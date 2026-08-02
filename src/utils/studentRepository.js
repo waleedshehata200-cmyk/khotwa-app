@@ -26,6 +26,9 @@ export function getDefaultStudentData() {
     xp: 0,
     nextLevelXP: 100,
 
+    lastStudyDate: null,
+    studyStreak: 0,
+
     subjects: {},
 
     achievements: {
@@ -152,13 +155,29 @@ export async function saveStudentData(data) {
 }
 
 /**
+ * Normalizes a subscription expiry value into a Date (or null).
+ * Accepts ISO strings (localStorage) and Firestore Timestamps (Firestore).
+ */
+export function toSubscriptionExpiryDate(value) {
+  if (!value) return null;
+  if (typeof value.toDate === "function") {
+    return value.toDate();
+  }
+  if (typeof value.seconds === "number" && value.nanoseconds !== undefined) {
+    return new Date(value.seconds * 1000);
+  }
+  return new Date(value);
+}
+
+/**
  * Returns true only when the student has a subscription with status "active"
  * AND the expiresAt date (if present) has NOT passed yet.
  */
 export function isSubscriptionActive(student) {
   if (student?.subscription?.status !== "active") return false;
   if (!student.subscription.expiresAt) return true; // no expiry = active forever
-  return new Date(student.subscription.expiresAt) > new Date();
+  const expiry = toSubscriptionExpiryDate(student.subscription.expiresAt);
+  return expiry > new Date();
 }
 
 /**
@@ -176,7 +195,15 @@ export function canAccessSubject(student, subject) {
   return true;
 }
 
-export function checkAchievements(student) {
+/**
+ * يحسب الإنجازات ويحدّثها على كائن الطالب.
+ *
+ * يعتمد على بيانات الطالب فقط، فلا يحتاج لمعرفة بنية المواد.
+ * - studySevenDays: يتطلب studyStreak >= 7 (تُحدَّث عبر updateStudyStreak).
+ * - unitComplete / subjectMaster: تُحسب من نسبة إكمال الدروس المتاحة
+ *   (تُمرَّر subjects اختيارياً عند توفرها لحساب إكمال وحدة/مادة كاملة).
+ */
+export function checkAchievements(student, subjects) {
   const achievements = student.achievements;
 
   if (student.completedLessons >= 1) achievements.firstLesson = true;
@@ -185,8 +212,41 @@ export function checkAchievements(student) {
   if (student.completedLessons >= 50) achievements.fiftyLessons = true;
   if (student.level >= 10) achievements.levelTen = true;
 
+  if (student.studyStreak >= 7) achievements.studySevenDays = true;
+
   if (student.quizResults.some((result) => result.percentage >= 90)) {
     achievements.quizExcellence = true;
+  }
+
+  // إنجازا الوحدة/المادة: يتطلبان تمرير قائمة المواد لتحديد اكتمال الوحدة أو المادة.
+  if (Array.isArray(subjects) && subjects.length > 0) {
+    const completedSet = new Set(student.completedLessonIds || []);
+    let anyUnitComplete = false;
+    let anySubjectComplete = false;
+
+    for (const subject of subjects) {
+      const subjectDone = [].concat(
+        ...(subject.units || []).map((unit) =>
+          (unit.lessons || []).map((lesson) => `${subject.id}:${lesson.id}`)
+        ),
+        (subject.lessons || []).map((lesson) => `${subject.id}:${lesson.id}`)
+      );
+      const subjectCompleted = subjectDone.length > 0
+        && subjectDone.every((key) => completedSet.has(key));
+      if (subjectCompleted) anySubjectComplete = true;
+
+      for (const unit of subject.units || []) {
+        const unitKeys = (unit.lessons || []).map(
+          (lesson) => `${subject.id}:${lesson.id}`
+        );
+        const unitCompleted = unitKeys.length > 0
+          && unitKeys.every((key) => completedSet.has(key));
+        if (unitCompleted) anyUnitComplete = true;
+      }
+    }
+
+    if (anyUnitComplete) achievements.unitComplete = true;
+    if (anySubjectComplete) achievements.subjectMaster = true;
   }
 
   return student;

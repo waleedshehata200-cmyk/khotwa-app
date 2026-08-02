@@ -6,21 +6,54 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800;900&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="خطوة - منصة تعليمية لطلاب الإعدادية والثانوية. دروس فيديو، مذكرات، واختبارات تفاعلية لكل المواد." />
     <meta name="keywords" content="خطوة, تعليم, إعدادية, ثانوية, دروس, اختبارات, مصر" />
     <meta name="author" content="Khotwa" />
+    <meta name="theme-color" content="#2563eb" />
+    <link rel="canonical" href="https://khotwa-edu.web.app/" />
     <!-- Open Graph / Social Sharing -->
     <meta property="og:title" content="خطوة - منصة تعليمية" />
     <meta property="og:description" content="دروس فيديو، مذكرات، واختبارات تفاعلية لطلاب الإعدادية والثانوية." />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ar_EG" />
+    <meta property="og:url" content="https://khotwa-edu.web.app/" />
+    <meta property="og:image" content="https://khotwa-edu.web.app/hero-banner.jpg" />
+    <meta property="og:image:width" content="1408" />
+    <meta property="og:image:height" content="768" />
+    <meta property="og:site_name" content="خطوة" />
     <!-- Twitter Card -->
-    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="خطوة - منصة تعليمية" />
     <meta name="twitter:description" content="دروس فيديو، مذكرات، واختبارات تفاعلية لطلاب الإعدادية والثانوية." />
+    <meta name="twitter:image" content="https://khotwa-edu.web.app/hero-banner.jpg" />
+    <!-- iOS PWA -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.webp" />
     <title>خطوة - منصة تعليمية</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "EducationalOrganization",
+        "name": "خطوة",
+        "url": "https://khotwa-edu.web.app/",
+        "description": "منصة تعليمية لطلاب الإعدادية والثانوية: دروس فيديو، مذكرات، واختبارات تفاعلية.",
+        "sameAs": []
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

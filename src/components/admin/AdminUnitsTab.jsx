@@ -1,5 +1,10 @@
 import { useMemo, useState } from "react";
 import { saveLessonMedia, deleteLessonMedia, fetchLessonMedia } from "../../utils/lessonMediaRepository";
+import { deleteQuizAnswers } from "../../utils/quizAnswersRepository";
+import { deleteQuizQuestions } from "../../utils/quizQuestionsRepository";
+import { useToast } from "../../contexts/useToast.js";
+import { generateId } from "../../utils/idGenerator.js";
+import "../../styles/AdminUnitsTab.css";
 
 const allGrades = [
   "الصف الأول الإعدادي",
@@ -16,6 +21,7 @@ const stageGradeMap = {
 };
 
 export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
+  const showToast = useToast();
   const [unitSubjectId, setUnitSubjectId] = useState("");
   const [newUnitName, setNewUnitName] = useState("");
   const [lessonUnitId, setLessonUnitId] = useState("");
@@ -54,17 +60,17 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
   function handleAddUnit(event) {
     event.preventDefault();
     if (!unitSubjectId || !newUnitName.trim()) {
-      alert("اختر المادة واكتب اسم الوحدة.");
+      showToast("اختر المادة واكتب اسم الوحدة.", "error");
       return;
     }
-    const newUnit = { id: crypto.randomUUID(), name: newUnitName.trim(), lessons: [] };
+    const newUnit = { id: generateId(), name: newUnitName.trim(), lessons: [] };
     onSubjectsChange((curr) =>
       curr.map((s) =>
         s.id === unitSubjectId ? { ...s, units: [...(s.units || []), newUnit] } : s
       )
     );
     setNewUnitName("");
-    alert("تمت إضافة الوحدة.");
+    showToast("تمت إضافة الوحدة.", "success");
   }
 
   function handleDeleteUnit(subjectId, unitId) {
@@ -81,10 +87,10 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
   function handleAddLesson(event) {
     event.preventDefault();
     if (!unitSubjectId || !lessonUnitId || !newLessonTitle.trim()) {
-      alert("اختر المادة والوحدة واكتب عنوان الدرس.");
+      showToast("اختر المادة والوحدة واكتب عنوان الدرس.", "error");
       return;
     }
-    const lessonId = crypto.randomUUID();
+    const lessonId = generateId();
     const newLesson = {
       id: lessonId,
       title: newLessonTitle.trim(),
@@ -92,10 +98,9 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
       quiz: [],
     };
     // احفظ روابط الفيديو والـ PDF في collection المحمي
-    saveLessonMedia(lessonId, {
+    saveLessonMedia(unitSubjectId, lessonId, {
       video: newLessonVideo.trim() || null,
       pdf: newLessonPdf.trim() || null,
-      subjectId: unitSubjectId,
     });
     onSubjectsChange((curr) =>
       curr.map((s) => {
@@ -114,12 +119,14 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
     setNewLessonDuration("");
     setNewLessonVideo("");
     setNewLessonPdf("");
-    alert("تمت إضافة الدرس.");
+    showToast("تمت إضافة الدرس.", "success");
   }
 
   function handleDeleteLesson(subjectId, unitId, lessonId) {
     if (!window.confirm("حذف الدرس؟")) return;
-    deleteLessonMedia(lessonId);
+    deleteLessonMedia(subjectId, lessonId);
+    deleteQuizAnswers(subjectId, lessonId);
+    deleteQuizQuestions(subjectId, lessonId);
     onSubjectsChange((curr) =>
       curr.map((s) => {
         if (s.id !== subjectId) return s;
@@ -137,6 +144,8 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
 
   function handleDeleteLegacyLesson(subjectId, lessonId) {
     if (!window.confirm("حذف هذا الدرس القديم؟")) return;
+    deleteQuizAnswers(subjectId, lessonId);
+    deleteQuizQuestions(subjectId, lessonId);
     onSubjectsChange((curr) =>
       curr.map((s) =>
         s.id === subjectId
@@ -166,15 +175,14 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
 
   function handleSaveEdit() {
     if (!editingLesson || !editTitle.trim()) {
-      alert("اكتب عنوان الدرس.");
+      showToast("اكتب عنوان الدرس.", "error");
       return;
     }
     const { subjectId, unitId, lessonId } = editingLesson;
     // حدّث روابط الفيديو والـ PDF في collection المحمي
-    saveLessonMedia(lessonId, {
+    saveLessonMedia(subjectId, lessonId, {
       video: editVideo.trim() || null,
       pdf: editPdf.trim() || null,
-      subjectId,
     });
     onSubjectsChange((curr) =>
       curr.map((s) => {
@@ -199,7 +207,7 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
       })
     );
     cancelEdit();
-    alert("تم حفظ التعديلات.");
+    showToast("تم حفظ التعديلات.", "success");
   }
 
   return (
@@ -207,27 +215,27 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
       <h1>إدارة الوحدات والدروس</h1>
 
       {/* Stage & Grade Filter */}
-      <div className="admin-form" style={{ marginBottom: "24px" }}>
+      <div className="admin-form filter-form" style={{ marginBottom: "24px" }}>
         <h3>🔍 تصفية حسب المرحلة والصف</h3>
         <div className="form-row">
           <div className="form-group">
-            <label>المرحلة</label>
-            <select value={unitFilterStage} onChange={(e) => { setUnitFilterStage(e.target.value); setUnitFilterGrade("all"); }}>
+            <label htmlFor="unit-filter-stage">المرحلة</label>
+            <select id="unit-filter-stage" value={unitFilterStage} onChange={(e) => { setUnitFilterStage(e.target.value); setUnitFilterGrade("all"); }}>
               <option value="all">كل المراحل</option>
               <option value="prep">المرحلة الإعدادية</option>
               <option value="secondary">المرحلة الثانوية</option>
             </select>
           </div>
           <div className="form-group">
-            <label>الصف الدراسي</label>
-            <select value={unitFilterGrade} onChange={(e) => setUnitFilterGrade(e.target.value)}>
+            <label htmlFor="unit-filter-grade">الصف الدراسي</label>
+            <select id="unit-filter-grade" value={unitFilterGrade} onChange={(e) => setUnitFilterGrade(e.target.value)}>
               <option value="all">كل الصفوف</option>
               {unitFilterGradeOptions.map((g) => <option key={g} value={g}>{g}</option>)}
             </select>
           </div>
         </div>
         {filteredSubjectsForUnits.length > 0 && (
-          <p style={{ color: "#64748b", fontSize: "13px", marginTop: "4px" }}>
+          <p className="filter-info">
             عدد المواد المطابقة: {filteredSubjectsForUnits.length}
           </p>
         )}
@@ -238,15 +246,15 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
         <h3>إضافة وحدة جديدة</h3>
         <div className="form-row">
           <div className="form-group">
-            <label>اختر المادة</label>
-            <select value={unitSubjectId} onChange={(e) => { setUnitSubjectId(e.target.value); setLessonUnitId(""); }} required>
+            <label htmlFor="unit-subject">اختر المادة</label>
+            <select id="unit-subject" value={unitSubjectId} onChange={(e) => { setUnitSubjectId(e.target.value); setLessonUnitId(""); }} required>
               <option value="">-- اختر --</option>
               {filteredSubjectsForUnits.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.name} {s.stages?.includes("prep") ? "[إعدادي]" : ""} {s.stages?.includes("secondary") ? "[ثانوي]" : ""}</option>)}
             </select>
           </div>
           <div className="form-group">
-            <label>اسم الوحدة</label>
-            <input type="text" value={newUnitName} onChange={(e) => setNewUnitName(e.target.value)} placeholder="مثال: الوحدة الأولى - الجبر" required />
+            <label htmlFor="unit-name">اسم الوحدة</label>
+            <input type="text" id="unit-name" value={newUnitName} onChange={(e) => setNewUnitName(e.target.value)} placeholder="مثال: الوحدة الأولى - الجبر" required />
           </div>
         </div>
         <button type="submit" className="btn-admin-submit-large">إضافة الوحدة</button>
@@ -257,15 +265,15 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
         <h3>إضافة درس لوحدة</h3>
         <div className="form-row">
           <div className="form-group">
-            <label>المادة</label>
-            <select value={unitSubjectId} onChange={(e) => { setUnitSubjectId(e.target.value); setLessonUnitId(""); }}>
+            <label htmlFor="lesson-subject">المادة</label>
+            <select id="lesson-subject" value={unitSubjectId} onChange={(e) => { setUnitSubjectId(e.target.value); setLessonUnitId(""); }}>
               <option value="">-- اختر --</option>
               {filteredSubjectsForUnits.map((s) => <option key={s.id} value={s.id}>{s.icon} {s.name} {s.stages?.includes("prep") ? "[إعدادي]" : ""} {s.stages?.includes("secondary") ? "[ثانوي]" : ""}</option>)}
             </select>
           </div>
           <div className="form-group">
-            <label>الوحدة</label>
-            <select value={lessonUnitId} onChange={(e) => setLessonUnitId(e.target.value)} disabled={!unitSubjectId}>
+            <label htmlFor="lesson-unit">الوحدة</label>
+            <select id="lesson-unit" value={lessonUnitId} onChange={(e) => setLessonUnitId(e.target.value)} disabled={!unitSubjectId}>
               <option value="">-- اختر الوحدة --</option>
               {(selectedSubjectForUnits?.units || []).map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
@@ -273,21 +281,21 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
         </div>
         <div className="form-row">
           <div className="form-group">
-            <label>عنوان الدرس</label>
-            <input type="text" value={newLessonTitle} onChange={(e) => setNewLessonTitle(e.target.value)} placeholder="مثال: المبتدأ والخبر" required />
+            <label htmlFor="lesson-title">عنوان الدرس</label>
+            <input type="text" id="lesson-title" value={newLessonTitle} onChange={(e) => setNewLessonTitle(e.target.value)} placeholder="مثال: المبتدأ والخبر" required />
           </div>
           <div className="form-group">
-            <label>المدة</label>
-            <input type="text" value={newLessonDuration} onChange={(e) => setNewLessonDuration(e.target.value)} placeholder="35 دقيقة" />
+            <label htmlFor="lesson-duration">المدة</label>
+            <input type="text" id="lesson-duration" value={newLessonDuration} onChange={(e) => setNewLessonDuration(e.target.value)} placeholder="35 دقيقة" />
           </div>
         </div>
         <div className="form-group">
-          <label>رابط الفيديو</label>
-          <input type="url" value={newLessonVideo} onChange={(e) => setNewLessonVideo(e.target.value)} placeholder="رابط يوتيوب أو ملف مباشر" />
+          <label htmlFor="lesson-video">رابط الفيديو</label>
+          <input type="url" id="lesson-video" value={newLessonVideo} onChange={(e) => setNewLessonVideo(e.target.value)} placeholder="رابط يوتيوب أو ملف مباشر" />
         </div>
         <div className="form-group">
-          <label>رابط PDF</label>
-          <input type="url" value={newLessonPdf} onChange={(e) => setNewLessonPdf(e.target.value)} placeholder="https://..." />
+          <label htmlFor="lesson-pdf">رابط PDF</label>
+          <input type="url" id="lesson-pdf" value={newLessonPdf} onChange={(e) => setNewLessonPdf(e.target.value)} placeholder="https://..." />
         </div>
         <button type="submit" className="btn-admin-submit-large">إضافة الدرس</button>
       </form>
@@ -300,13 +308,13 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
             <p style={{ color: "#64748b" }}>لا توجد وحدات بعد. أضف وحدة من الأعلى.</p>
           ) : (
             (selectedSubjectForUnits.units || []).map((unit, uIdx) => (
-              <div key={unit.id} style={{ border: "1px solid #e2e8f0", borderRadius: "12px", padding: "16px", marginBottom: "16px", background: "#f8fafc" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
-                  <h4 style={{ color: "#1e293b", margin: 0 }}>📂 الوحدة {uIdx + 1}: {unit.name}</h4>
+              <div key={unit.id} className="unit-card">
+                <div className="unit-card-header">
+                  <h4>📂 الوحدة {uIdx + 1}: {unit.name}</h4>
                   <button type="button" className="btn-delete" onClick={() => handleDeleteUnit(unitSubjectId, unit.id)}>حذف الوحدة</button>
                 </div>
                 {(unit.lessons || []).length === 0 ? (
-                  <p style={{ color: "#94a3b8", fontSize: "14px", padding: "8px" }}>لا توجد دروس — أضف درسًا من النموذج أعلاه.</p>
+                  <p className="unit-card-empty">لا توجد دروس — أضف درسًا من النموذج أعلاه.</p>
                 ) : (
                   <div style={{ display: "grid", gap: "8px" }}>
                     {unit.lessons.map((lesson, lIdx) => {
@@ -317,39 +325,50 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
 
                       return (
                         <div key={lesson.id}>
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: isEditing ? "#eff6ff" : "#fff", padding: "10px 14px", borderRadius: "8px", border: "1px solid", borderColor: isEditing ? "#2563eb" : "#e2e8f0" }}>
-                            <span>📄 {lIdx + 1}. {lesson.title} <span style={{ color: "#94a3b8", fontSize: "12px" }}>({lesson.duration})</span></span>
-                            <div style={{ display: "flex", gap: "6px" }}>
-                              <button type="button" onClick={() => isEditing ? cancelEdit() : startEditLesson(unitSubjectId, unit.id, lesson)} style={{ fontSize: "12px", padding: "4px 10px", borderRadius: "6px", border: "1px solid #2563eb", background: isEditing ? "#fff" : "#eff6ff", color: "#2563eb", cursor: "pointer" }}>
+                          <div className={`lesson-item ${isEditing ? "editing" : ""}`}>
+                            <span className="lesson-info">📄 {lIdx + 1}. {lesson.title} <span className="lesson-duration">({lesson.duration})</span></span>
+                            <div className="lesson-actions">
+                              <button
+                                type="button"
+                                onClick={() => isEditing ? cancelEdit() : startEditLesson(unitSubjectId, unit.id, lesson)}
+                                className={`lesson-action-btn ${isEditing ? "editing" : ""}`}
+                              >
                                 {isEditing ? "إلغاء" : "تعديل ✏️"}
                               </button>
-                              <button type="button" className="btn-delete" style={{ fontSize: "12px", padding: "4px 10px" }} onClick={() => handleDeleteLesson(unitSubjectId, unit.id, lesson.id)}>حذف</button>
+                              <button
+                                type="button"
+                                className="btn-delete"
+                                style={{ fontSize: "12px", padding: "4px 10px" }}
+                                onClick={() => handleDeleteLesson(unitSubjectId, unit.id, lesson.id)}
+                              >
+                                حذف
+                              </button>
                             </div>
                           </div>
 
                           {isEditing && (
-                            <div style={{ padding: "14px", background: "#f8fafc", border: "1px solid #2563eb", borderRadius: "0 0 8px 8px", marginTop: "-1px" }}>
-                              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "10px" }}>
+                            <div className="lesson-edit-form">
+                              <div className="form-row">
                                 <div>
-                                  <label style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>عنوان الدرس</label>
-                                  <input type="text" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
+                                  <label htmlFor="edit-title" style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>عنوان الدرس</label>
+                                  <input type="text" id="edit-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
                                 </div>
                                 <div>
-                                  <label style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>المدة</label>
-                                  <input type="text" value={editDuration} onChange={(e) => setEditDuration(e.target.value)} placeholder="35 دقيقة" style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
-                                </div>
-                              </div>
-                              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginBottom: "10px" }}>
-                                <div>
-                                  <label style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>رابط الفيديو</label>
-                                  <input type="url" value={editVideo} onChange={(e) => setEditVideo(e.target.value)} placeholder="رابط يوتيوب أو mp4" style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
-                                </div>
-                                <div>
-                                  <label style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>رابط PDF</label>
-                                  <input type="url" value={editPdf} onChange={(e) => setEditPdf(e.target.value)} placeholder="https://..." style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
+                                  <label htmlFor="edit-duration" style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>المدة</label>
+                                  <input type="text" id="edit-duration" value={editDuration} onChange={(e) => setEditDuration(e.target.value)} placeholder="35 دقيقة" style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
                                 </div>
                               </div>
-                              <button type="button" onClick={handleSaveEdit} style={{ padding: "8px 20px", borderRadius: "6px", border: "none", background: "#16a34a", color: "#fff", fontWeight: "bold", cursor: "pointer", fontSize: "14px" }}>
+                              <div className="form-row">
+                                <div>
+                                  <label htmlFor="edit-video" style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>رابط الفيديو</label>
+                                  <input type="url" id="edit-video" value={editVideo} onChange={(e) => setEditVideo(e.target.value)} placeholder="رابط يوتيوب أو mp4" style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
+                                </div>
+                                <div>
+                                  <label htmlFor="edit-pdf" style={{ fontSize: "13px", color: "#64748b", display: "block", marginBottom: "4px" }}>رابط PDF</label>
+                                  <input type="url" id="edit-pdf" value={editPdf} onChange={(e) => setEditPdf(e.target.value)} placeholder="https://..." style={{ width: "100%", padding: "8px 10px", borderRadius: "6px", border: "1px solid #cbd5e1", fontSize: "14px", boxSizing: "border-box" }} />
+                                </div>
+                              </div>
+                              <button type="button" onClick={handleSaveEdit} className="btn-save">
                                 💾 حفظ التعديلات
                               </button>
                             </div>
@@ -367,12 +386,12 @@ export default function AdminUnitsTab({ subjects, onSubjectsChange }) {
 
       {/* Legacy lessons */}
       {unitSubjectId && selectedSubjectForUnits && (selectedSubjectForUnits.lessons || []).length > 0 && (
-        <div className="admin-form" style={{ marginTop: "24px", background: "#fefce8", borderColor: "#fde047" }}>
-          <h3 style={{ color: "#a16207" }}>⚠️ دروس قديمة (غير مصنفة في وحدات)</h3>
-          <p style={{ color: "#854d0e", fontSize: "14px" }}>هذه الدروس من النسخة القديمة. أنشئ وحدات وانقلها، أو احذفها.</p>
+        <div className="admin-form warning-form">
+          <h3>⚠️ دروس قديمة (غير مصنفة في وحدات)</h3>
+          <p>هذه الدروس من النسخة القديمة. أنشئ وحدات وانقلها، أو احذفها.</p>
           {(selectedSubjectForUnits.lessons || []).map((lesson) => (
-            <div key={lesson.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#fff", padding: "10px 14px", borderRadius: "8px", border: "1px solid #fde047", marginBottom: "8px" }}>
-              <span>📄 {lesson.title} <span style={{ color: "#94a3b8", fontSize: "12px" }}>({lesson.duration})</span></span>
+            <div key={lesson.id} className="legacy-lesson-item">
+              <span className="lesson-info">📄 {lesson.title} <span className="lesson-duration">({lesson.duration})</span></span>
               <button type="button" className="btn-delete" style={{ fontSize: "12px", padding: "4px 10px" }} onClick={() => handleDeleteLegacyLesson(unitSubjectId, lesson.id)}>حذف</button>
             </div>
           ))}

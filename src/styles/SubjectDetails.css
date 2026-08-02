@@ -1,42 +1,105 @@
+@import "./variables.css";
+
 .page {
-  padding: 60px 10%;
+  padding: var(--space-8) var(--content-padding);
+  max-width: var(--content-max);
+  margin: 0 auto;
 }
 
 .page h1 {
   text-align: center;
-  color: #2563eb;
-  margin-bottom: 40px;
+  color: var(--color-primary);
+  margin-bottom: var(--space-8);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
 }
 
 .lessons-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 25px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-6);
 }
 
 .lesson-card {
-  background: white;
-  border-radius: 15px;
-  padding: 25px;
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.08);
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-xl);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-md);
   text-align: center;
+  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+}
+
+.lesson-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-xl);
 }
 
 .lesson-card h3 {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
+  font-size: var(--font-size-lg);
+  color: var(--text-primary);
 }
 
-.lesson-card button {
+.lesson-card button,
+.lesson-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
   width: 100%;
-  padding: 12px;
-  margin-top: 10px;
+  padding: var(--space-3) var(--space-4);
+  margin-top: var(--space-4);
   border: none;
-  border-radius: 8px;
-  background: #2563eb;
-  color: white;
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  font-family: var(--font-family-base);
+  text-decoration: none;
   cursor: pointer;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
 }
 
-.lesson-card button:hover {
-  background: #1d4ed8;
+.lesson-card button:hover,
+.lesson-btn:hover {
+  background: var(--color-primary-hover);
+  transform: translateY(-1px);
+  color: var(--color-white);
+}
+
+.lesson-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+  transition: background-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.lesson-btn:hover {
+  background: var(--color-primary-hover);
+  transform: translateY(-1px);
+  color: var(--color-white);
+}
+
+@media (max-width: 768px) {
+  .page {
+    padding: var(--space-5) var(--space-4);
+  }
+
+  .lessons-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .lesson-btn {
+    width: 100%;
+    text-align: center;
+  }
 }

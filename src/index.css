@@ -1,3 +1,5 @@
+@import "./styles/variables.css";
+
 /* Reset بسيط للأساسيات */
 * {
   margin: 0;
@@ -7,14 +9,24 @@
 
 body {
   direction: rtl;
-  font-family: "Tajawal", sans-serif;
-  background-color: #f5f7fa;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--bg-secondary);
+  min-height: 100vh;
 }
 
 #root {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+/* Toast animation */
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }

@@ -45,48 +45,100 @@ service cloud.firestore {
       return hasRole("billing_admin");
     }
 
-    // الحقول التي لا يستطيع الطالب تعديلها أبداً (اشتراك فقط)
+    // الحقول التي لا يستطيع الطالب تعديلها أبداً (اشتراك + تقدم)
     function protectedStudentFields() {
-      return ['subscription', 'isAdmin'];
+      return ['subscription', 'isAdmin', 'statsIncremented',
+        'xp', 'level', 'nextLevelXP',
+        'completedQuizzes', 'totalScore', 'completedQuizIds',
+        'completedLessons', 'completedLessonIds',
+        'quizResults', 'averageScore'];
+    }
+
+    // منع إنقاص الإنجازات (يمنع إعادة تصيد XP بمسح السجل وإعادة الإكمال)
+    function progressNotDecreased() {
+      let decreasesLessons = ('completedLessons' in request.resource.data)
+        && ('completedLessons' in resource.data)
+        && request.resource.data.completedLessons < resource.data.completedLessons;
+      let decreasesQuizzes = ('completedQuizzes' in request.resource.data)
+        && ('completedQuizzes' in resource.data)
+        && request.resource.data.completedQuizzes < resource.data.completedQuizzes;
+      let decreasesTotalScore = ('totalScore' in request.resource.data)
+        && ('totalScore' in resource.data)
+        && request.resource.data.totalScore < resource.data.totalScore;
+      let decreasesXp = ('xp' in request.resource.data)
+        && ('xp' in resource.data)
+        && request.resource.data.xp < resource.data.xp;
+      return !decreasesLessons && !decreasesQuizzes && !decreasesTotalScore && !decreasesXp;
     }
 
     // التحقق من أن الطالب لم يعدّل الحقول المحمية
-    function protectedFieldsUnchanged() {
-      let subUnchanged = !('subscription' in request.resource.data)
-        || !('subscription' in resource.data)
-        || request.resource.data.subscription == resource.data.subscription;
-      let adminUnchanged = !('isAdmin' in request.resource.data)
-        || !('isAdmin' in resource.data)
-        || request.resource.data.isAdmin == resource.data.isAdmin;
-      return subUnchanged && adminUnchanged;
+    // لأي حقل محمي: يجب أن يكون موجوداً في الطرفين بنفس القيمة،
+    // ولا يُسمح بإضافته أو حذفه من قبل الطالب.
+    function protectedFieldUnchanged(field) {
+      let inRequest = field in request.resource.data;
+      let inResource = field in resource.data;
+      return inRequest == inResource && (!inRequest || request.resource.data[field] == resource.data[field]);
     }
 
-    // التحقق من أن الزيادة في XP معقولة (حد أقصى 500 لكل عملية)
+    function protectedFieldsUnchanged() {
+      return protectedFieldUnchanged('subscription')
+        && protectedFieldUnchanged('isAdmin')
+        && protectedFieldUnchanged('statsIncremented')
+        && protectedFieldUnchanged('xp')
+        && protectedFieldUnchanged('level')
+        && protectedFieldUnchanged('nextLevelXP')
+        && protectedFieldUnchanged('completedQuizzes')
+        && protectedFieldUnchanged('totalScore')
+        && protectedFieldUnchanged('completedQuizIds')
+        && protectedFieldUnchanged('completedLessons')
+        && protectedFieldUnchanged('completedLessonIds')
+        && protectedFieldUnchanged('quizResults')
+        && protectedFieldUnchanged('averageScore');
+    }
+
+    // التحقق من أن الزيادة في XP معقولة (حد أقصى 250 لكل عملية)
     function isXPChangeValid() {
       let oldXP = 'xp' in resource.data ? resource.data.xp : 0;
       let newXP = 'xp' in request.resource.data ? request.resource.data.xp : 0;
-      return newXP >= oldXP && (newXP - oldXP) <= 500;
+      return newXP >= oldXP && (newXP - oldXP) <= 250;
     }
 
-    // التحقق من أن الزيادة في المستوى معقولة (حد أقصى +5 لكل عملية)
+    // التحقق من أن الزيادة في المستوى معقولة (حد أقصى +3 لكل عملية)
     function isLevelChangeValid() {
       let oldLevel = 'level' in resource.data ? resource.data.level : 1;
       let newLevel = 'level' in request.resource.data ? request.resource.data.level : 1;
-      return newLevel >= oldLevel && (newLevel - oldLevel) <= 5;
+      return newLevel >= oldLevel && (newLevel - oldLevel) <= 3;
     }
 
     // بيانات الطالب: كل طالب يقرأ/يكتب بياناته
     match /students/{userId} {
       allow read: if isSignedIn() && request.auth.uid == userId;
-      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId
+        && !('subscription' in request.resource.data)
+        && !('isAdmin' in request.resource.data)
+        && !('statsIncremented' in request.resource.data)
+        && (!('xp' in request.resource.data) || request.resource.data.xp == 0)
+        && (!('level' in request.resource.data) || request.resource.data.level == 1)
+        && (!('nextLevelXP' in request.resource.data) || request.resource.data.nextLevelXP == 1000)
+        && (!('completedQuizzes' in request.resource.data) || request.resource.data.completedQuizzes == 0)
+        && (!('totalScore' in request.resource.data) || request.resource.data.totalScore == 0)
+        && (!('completedQuizIds' in request.resource.data) || request.resource.data.completedQuizIds.size() == 0)
+        && (!('completedLessons' in request.resource.data) || request.resource.data.completedLessons == 0)
+        && (!('completedLessonIds' in request.resource.data) || request.resource.data.completedLessonIds.size() == 0)
+        && (!('quizResults' in request.resource.data) || request.resource.data.quizResults.size() == 0)
+        && (!('averageScore' in request.resource.data) || request.resource.data.averageScore == 0);
       allow update: if isSignedIn() && request.auth.uid == userId
         && protectedFieldsUnchanged()
         && isXPChangeValid()
-        && isLevelChangeValid();
+        && isLevelChangeValid()
+        && progressNotDecreased();
       allow delete: if false;
 
       // أدمن الدعم والمدير العام فقط يقرؤوا ويكتبوا بيانات الطلاب
-      allow read, write: if isSupportAdmin() || isSuperAdmin();
+      // الحذف للـ superadmin فقط
+      allow read: if isSupportAdmin() || isSuperAdmin();
+      allow update: if isSupportAdmin() || isSuperAdmin();
+      allow delete: if isSuperAdmin();
     }
 
     // قائمة الأدمن: يقرأها المدير العام فقط
@@ -103,7 +155,7 @@ service cloud.firestore {
         && studentDoc.subscription.status == 'active'
         && (!('expiresAt' in studentDoc.subscription)
             || studentDoc.subscription.expiresAt == null
-            || studentDoc.subscription.expiresAt > string(request.time));
+            || studentDoc.subscription.expiresAt > request.time);
     }
 
     // هل المادة مميزة (مدفوعة)؟
@@ -137,8 +189,9 @@ service cloud.firestore {
     // محتوى الدروس المحمي (فيديو + PDF):
     // - المواد المجانية: أي مستخدم مسجل يقرأ
     // - المواد المميزة: أدمن أو مشترك نشط + مرحلة الطالب بتطابق المادة
+    // - يشترط وجود subjectId صالح (لا يُترك المحتوى مفتوحاً بدون مادة)
     match /lessonMedia/{lessonId} {
-      allow read: if isAdmin() || (isSignedIn() && (
+      allow read: if isAdmin() || (isSignedIn() && 'subjectId' in resource.data && (
         !isPremiumSubject(resource.data.subjectId) || (isSubscribed() && studentStageInSubject(resource.data.subjectId))
       ));
       allow create, update, delete: if isContentAdmin();
@@ -149,6 +202,16 @@ service cloud.firestore {
     // التصحيح التلقائي حالياً يستخدم الإجابات في subjects
     match /quizAnswers/{lessonId} {
       allow read, create, update, delete: if isContentAdmin();
+    }
+
+    // أسئلة الاختبارات (بدون إجابات) للعرض:
+    // يقرأها الطلاب المسجلون فقط، مع حماية المواد المميزة (مثل lessonMedia)
+    // الإجابات الصحيحة تبقى في quizAnswers — التصحيح خادمي عبر gradeQuiz
+    match /quizQuestions/{lessonId} {
+      allow read: if isAdmin() || (isSignedIn() && (
+        !isPremiumSubject(resource.data.subjectId) || (isSubscribed() && studentStageInSubject(resource.data.subjectId))
+      ));
+      allow create, update, delete: if isContentAdmin();
     }
 
     // إجابات الطالب المقدمة للاختبار
@@ -172,17 +235,20 @@ service cloud.firestore {
       );
       allow create: if isSignedIn()
         && request.resource.data.userId == request.auth.uid
-        && request.resource.data.status == "pending";
+        && request.resource.data.status == "pending"
+        && 'planId' in request.resource.data
+        && exists(/databases/$(database)/documents/subscriptionPlans/$(request.resource.data.planId))
+        && request.resource.data.planPrice is number
+        && request.resource.data.planPrice
+          == get(/databases/$(database)/documents/subscriptionPlans/$(request.resource.data.planId)).data.price;
       allow update, delete: if isSupportAdmin();
     }
 
-    // إحصائيات المنصة: الكل يقرأ
+    // إحصائيات المنصة: الكل يقرأ، الكتابة خادمية فقط (Cloud Function)
+    // لا يكتب العميل أبداً — يمنع تزوير عدد الطلاب
     match /stats/{statId} {
       allow read: if true;
-      allow create: if isSignedIn();
-      allow update: if isSignedIn()
-        && request.resource.data.studentCount == resource.data.studentCount + 1;
-      allow delete: if isSuperAdmin();
+      allow write: if isSuperAdmin();
     }
 
     // سجل الاشتراكات

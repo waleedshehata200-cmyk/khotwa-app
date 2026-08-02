@@ -1,28 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import subjectsData from "../data/subjectsData";
-import quizzesData from "../data/quizzesData";
 import { fetchPlatformSubjects } from "../utils/storage";
+import { fetchQuizQuestions } from "../utils/quizQuestionsRepository";
+import { gradeQuizServer } from "../utils/quizGrading";
 import { completeQuiz, getStudent } from "../services/studentService";
-import { isSubscriptionActive, canAccessSubject } from "../utils/studentRepository";
+import { canAccessSubject } from "../utils/studentRepository";
+import { useToast } from "../contexts/useToast.js";
 import "../styles/Quiz.css";
-
-function normalizeAnswer(text) {
-  return text.trim().replace(/\s+/g, " ").toLowerCase();
-}
 
 function Quiz() {
   const { subjectId, lessonId } = useParams();
   const navigate = useNavigate();
+  const showToast = useToast();
 
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [selectedOption, setSelectedOption] = useState(null);
   const [textAnswer, setTextAnswer] = useState("");
-  const [score, setScore] = useState(0);
   const [result, setResult] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
   const [subjects, setSubjects] = useState(subjectsData);
   const [student, setStudent] = useState(null);
+  const [questions, setQuestions] = useState([]);
+  const [questionsLoading, setQuestionsLoading] = useState(true);
+  const [timeLeft, setTimeLeft] = useState(30);
+  const timerRef = useRef(null);
+  const answersRef = useRef([]);
+  const gradedScoreRef = useRef(0);
 
   useEffect(() => {
     fetchPlatformSubjects(subjectsData).then(setSubjects);
@@ -35,6 +39,26 @@ function Quiz() {
         console.error("تعذر تحميل بيانات الطالب:", error);
       });
   }, []);
+
+  useEffect(() => {
+    setCurrentQuestion(0);
+    setSelectedOption(null);
+    setTextAnswer("");
+    setResult(null);
+    answersRef.current = [];
+    gradedScoreRef.current = 0;
+    setQuestionsLoading(true);
+    // الأسئلة تُجلب من collection محمي (بدون إجابات) — التصحيح خادمي
+    fetchQuizQuestions(subjectId, lessonId)
+      .then((q) => {
+        if (Array.isArray(q) && q.length > 0) {
+          setQuestions(q);
+        } else {
+          setQuestions([]);
+        }
+      })
+      .finally(() => setQuestionsLoading(false));
+  }, [subjectId, lessonId]);
 
   const subject = useMemo(() => {
     return subjects.find(
@@ -53,21 +77,141 @@ function Quiz() {
     return null;
   }, [subject, lessonId]);
 
-  // الأسئلة من subjects (مع الإجابات للتصحيح التلقائي)
-  const questions = useMemo(() => {
-    if (Array.isArray(lesson?.quiz) && lesson.quiz.length > 0) {
-      return lesson.quiz;
-    }
-    return quizzesData[subjectId]?.[lessonId] || [];
-  }, [lesson, subjectId, lessonId]);
+  // حساب الوقت المسموح لكل سؤال حسب نوعه
+  const getTimeForQuestion = useCallback((q) => {
+    if (!q) return 30;
+    const type = q.type || "mcq";
+    if (type === "essay") return 120;
+    if (type === "fill") return 60;
+    return 30; // mcq
+  }, []);
 
+  const question = questions[currentQuestion];
+  const questionType = question?.type || "mcq";
+
+  // إعادة ضبط المؤقت عند تغيير السؤال
   useEffect(() => {
-    setCurrentQuestion(0);
-    setSelectedOption(null);
-    setTextAnswer("");
-    setScore(0);
-    setResult(null);
-  }, [subjectId, lessonId]);
+    if (!question || result) return;
+    setTimeLeft(getTimeForQuestion(question));
+  }, [currentQuestion, question, result, getTimeForQuestion]);
+
+  // العداد التنازلي
+  useEffect(() => {
+    if (!question || result || isSaving) return;
+
+    timerRef.current = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          clearInterval(timerRef.current);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(timerRef.current);
+  }, [currentQuestion, question, result, isSaving]);
+
+  // عند انتهاء الوقت: انتقال تلقائي للسؤال التالي
+  useEffect(() => {
+    if (timeLeft === 0 && !result && !isSaving && question) {
+      handleTimeUp();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timeLeft, result, isSaving]);
+
+  // تسجيل إجابة السؤال الحالي
+  function recordCurrentAnswer() {
+    if (!question) return;
+    const qid = String(question.id);
+    const type = question.type || "mcq";
+    const existing = answersRef.current.find((a) => String(a.questionId) === qid);
+    const entry = {
+      questionId: qid,
+      type,
+      choice: type === "mcq" ? selectedOption : undefined,
+      text: type === "fill" ? textAnswer : undefined,
+    };
+    if (existing) {
+      answersRef.current = answersRef.current.map((a) =>
+        String(a.questionId) === qid ? entry : a
+      );
+    } else {
+      answersRef.current = [...answersRef.current, entry];
+    }
+  }
+
+  async function saveGradedResult(score) {
+    setIsSaving(true);
+    const scorableCount = questions.filter(
+      (item) => (item.type || "mcq") !== "essay"
+    ).length;
+    try {
+      const savedResult = await completeQuiz(
+        `${subjectId}:${lessonId}`,
+        score,
+        scorableCount
+      );
+      setResult({
+        ...savedResult,
+        score,
+        percentage: scorableCount
+          ? Math.round((score / scorableCount) * 100)
+          : 100,
+      });
+    } catch (error) {
+      console.error("تعذر حفظ نتيجة الاختبار:", error);
+      showToast("تعذر حفظ نتيجة الاختبار. حاول مرة أخرى.", "error");
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  // تصحيح خادمي عبر Cloud Function — لا إجابات تصل للعميل أبداً
+  async function gradeAndFinish() {
+    try {
+      const grading = await gradeQuizServer({
+        lessonId,
+        subjectId,
+        answers: answersRef.current,
+      });
+      gradedScoreRef.current = grading.score;
+    } catch (error) {
+      console.error("تعذر التصحيح الخادمي:", error);
+      showToast("تعذر تصحيح الاختبار الآن. حاول مرة أخرى.", "error");
+      return;
+    }
+    await saveGradedResult(gradedScoreRef.current);
+  }
+
+  async function handleTimeUp() {
+    clearInterval(timerRef.current);
+    recordCurrentAnswer();
+
+    const isLastQuestion = currentQuestion === questions.length - 1;
+
+    if (isLastQuestion) {
+      await gradeAndFinish();
+    } else {
+      // انتقال للسؤال التالي
+      setCurrentQuestion((v) => v + 1);
+      setSelectedOption(null);
+      setTextAnswer("");
+    }
+  }
+
+  if (questionsLoading) {
+    return (
+      <h2
+        style={{
+          textAlign: "center",
+          padding: "50px",
+        }}
+      >
+        جارٍ تحميل الاختبار...
+      </h2>
+    );
+  }
 
   if (!subject || !lesson) {
     return (
@@ -170,74 +314,31 @@ function Quiz() {
     );
   }
 
-  const question = questions[currentQuestion];
-  const questionType = question.type || "mcq";
-
   async function handleNextQuestion() {
+    clearInterval(timerRef.current);
+    recordCurrentAnswer();
+
     if (questionType === "fill" && !textAnswer.trim()) {
-      alert("اكتب إجابتك قبل الانتقال للسؤال التالي.");
+      showToast("اكتب إجابتك قبل الانتقال للسؤال التالي.", "info");
       return;
     }
 
     if (questionType === "mcq" && selectedOption === null) {
-      alert("اختر إجابة قبل الانتقال للسؤال التالي.");
+      showToast("اختر إجابة قبل الانتقال للسؤال التالي.", "info");
       return;
-    }
-
-    let updatedScore = score;
-
-    if (questionType === "fill") {
-      const isCorrect = (question.correctAnswers || []).some(
-        (answer) =>
-          normalizeAnswer(answer) === normalizeAnswer(textAnswer)
-      );
-
-      if (isCorrect) {
-        updatedScore += 1;
-      }
-    } else if (questionType === "mcq") {
-      if (selectedOption === question.correct) {
-        updatedScore += 1;
-      }
     }
 
     const isLastQuestion =
       currentQuestion === questions.length - 1;
 
     if (!isLastQuestion) {
-      setScore(updatedScore);
       setCurrentQuestion((value) => value + 1);
       setSelectedOption(null);
       setTextAnswer("");
       return;
     }
 
-    setScore(updatedScore);
-    setIsSaving(true);
-
-    const scorableCount = questions.filter(
-      (item) => (item.type || "mcq") !== "essay"
-    ).length;
-
-    try {
-      const savedResult = await completeQuiz(
-        `${subjectId}:${lessonId}`,
-        updatedScore,
-        scorableCount
-      );
-
-      setResult({
-        ...savedResult,
-        percentage: scorableCount
-          ? Math.round((updatedScore / scorableCount) * 100)
-          : 100,
-      });
-    } catch (error) {
-      console.error("تعذر حفظ نتيجة الاختبار:", error);
-      alert("تعذر حفظ نتيجة الاختبار. حاول مرة أخرى.");
-    } finally {
-      setIsSaving(false);
-    }
+    await gradeAndFinish();
   }
 
   if (result) {
@@ -260,7 +361,7 @@ function Quiz() {
         </h1>
 
         <p style={{ fontSize: "20px" }}>
-          درجتك: {score} من{" "}
+          درجتك: {result.score} من{" "}
           {
             questions.filter(
               (item) => (item.type || "mcq") !== "essay"
@@ -352,6 +453,7 @@ function Quiz() {
         style={{
           display: "flex",
           justifyContent: "space-between",
+          alignItems: "center",
           marginBottom: "20px",
           color: "#64748b",
         }}
@@ -360,7 +462,42 @@ function Quiz() {
           السؤال {currentQuestion + 1} من {questions.length}
         </span>
 
-        <span>الدرجة الحالية: {score}</span>
+        <span
+          style={{
+            fontWeight: "bold",
+            fontSize: "18px",
+            color: timeLeft <= 5 ? "#ef4444" : timeLeft <= 10 ? "#f59e0b" : "#2563eb",
+            transition: "color 0.3s",
+            minWidth: "50px",
+            textAlign: "center",
+          }}
+        >
+          ⏱️ {timeLeft}ث
+        </span>
+
+        <span>الدرجة: {result?.score ?? gradedScoreRef.current}</span>
+      </div>
+
+      {/* شريط الوقت */}
+      <div
+        style={{
+          width: "100%",
+          height: "6px",
+          background: "#e2e8f0",
+          borderRadius: "3px",
+          marginBottom: "20px",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            width: `${(timeLeft / getTimeForQuestion(question)) * 100}%`,
+            height: "100%",
+            background: timeLeft <= 5 ? "#ef4444" : timeLeft <= 10 ? "#f59e0b" : "#2563eb",
+            borderRadius: "3px",
+            transition: "width 1s linear, background 0.3s",
+          }}
+        />
       </div>
 
       <h1
@@ -375,7 +512,11 @@ function Quiz() {
 
       {questionType === "essay" && (
         <div style={{ marginBottom: "25px" }}>
+          <label htmlFor="quiz-essay-answer" style={{ display: "block", marginBottom: "6px", fontWeight: "bold", color: "#1e293b" }}>
+            إجابتك
+          </label>
           <textarea
+            id="quiz-essay-answer"
             value={textAnswer}
             onChange={(event) =>
               setTextAnswer(event.target.value)
@@ -410,6 +551,7 @@ function Quiz() {
           value={textAnswer}
           onChange={(event) => setTextAnswer(event.target.value)}
           placeholder="اكتب إجابتك هنا"
+          aria-label="اكتب إجابتك هنا"
           style={{
             width: "100%",
             padding: "15px",
@@ -424,6 +566,8 @@ function Quiz() {
 
       {questionType === "mcq" && (
         <div
+          role="radiogroup"
+          aria-label="اختر الإجابة الصحيحة"
           style={{
             display: "flex",
             flexDirection: "column",
@@ -435,6 +579,8 @@ function Quiz() {
             <button
               type="button"
               key={option}
+              role="radio"
+              aria-checked={selectedOption === index}
               onClick={() => setSelectedOption(index)}
               style={{
                 padding: "15px",

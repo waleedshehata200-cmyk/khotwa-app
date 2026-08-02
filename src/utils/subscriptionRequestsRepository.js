@@ -8,11 +8,15 @@ import {
   getDocs,
   query,
   where,
+  orderBy,
+  limit,
+  startAfter,
   addDoc,
   serverTimestamp,
   runTransaction,
 } from "firebase/firestore";
 import { fetchPlanById } from "./plansRepository.js";
+import { Timestamp } from "firebase/firestore";
 
 const REQUESTS_COLLECTION = "subscriptionRequests";
 
@@ -22,6 +26,14 @@ const PLAN_DAYS = {
   quarterly: 90,
   annual: 365,
 };
+
+// تحويل قيمة expiresAt (Timestamp أو سلسلة ISO) إلى تاريخ
+function toSubscriptionExpiryDate(value) {
+  if (!value) return null;
+  if (value instanceof Timestamp) return value.toDate();
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
 
 /**
  * ينشئ طلب اشتراك جديد — يتحقق من عدم وجود طلب مكرر.
@@ -94,15 +106,30 @@ export async function fetchMySubscriptionRequests() {
 }
 
 /**
- * يجيب كل طلبات الاشتراك — للأدمن فقط.
+ * يجيب طلبات الاشتراك — للأدمن فقط.
+ * يجيب آخر batchSize طلبات مرتبة بالتاريخ (الأحدث أولاً).
+ * لو تم تمرية lastDoc، يجيب الطلبات قبله (Load More).
  */
-export async function fetchAllSubscriptionRequests() {
+export async function fetchAllSubscriptionRequests(batchSize = 50, lastDoc = null) {
   try {
-    const snapshot = await getDocs(collection(db, REQUESTS_COLLECTION));
-    return snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const constraints = [
+      orderBy("createdAt", "desc"),
+      limit(batchSize),
+    ];
+    if (lastDoc) {
+      constraints.splice(1, 0, startAfter(lastDoc));
+    }
+
+    const q = query(collection(db, REQUESTS_COLLECTION), ...constraints);
+    const snapshot = await getDocs(q);
+
+    const docs = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const lastVisible = snapshot.docs[snapshot.docs.length - 1] || null;
+
+    return { requests: docs, lastDoc: lastVisible, hasMore: snapshot.docs.length === batchSize };
   } catch (error) {
     console.error("تعذر جلب طلبات الاشتراك:", error);
-    return [];
+    return { requests: [], lastDoc: null, hasMore: false };
   }
 }
 
@@ -122,18 +149,33 @@ export async function processSubscriptionRequest(requestId, action) {
 
     if (action === "approve") {
       const days = PLAN_DAYS[requestData.planId] || 30;
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + days);
 
       // معاملة ذرية: إما الاتنين يحصلوا معًا أو محدش يحصل
       await runTransaction(db, async (transaction) => {
+        // لو الطالب عنده اشتراك نشط، نمدّد له بدل ما نستبدله
+        const studentSnap = await transaction.get(studentRef);
+        const currentStudent = studentSnap.exists ? studentSnap.data() : {};
+
+        let baseExpiry = new Date();
+        const current = currentStudent?.subscription;
+        if (
+          current?.status === "active" &&
+          current?.expiresAt &&
+          new Date(toSubscriptionExpiryDate(current.expiresAt)) > new Date()
+        ) {
+          baseExpiry = new Date(toSubscriptionExpiryDate(current.expiresAt));
+        }
+
+        const expiresAt = new Date(baseExpiry);
+        expiresAt.setDate(expiresAt.getDate() + days);
+
         // تفعيل الاشتراك للطالب
         transaction.update(studentRef, {
           subscription: {
             status: "active",
             plan: requestData.planId,
             startedAt: new Date().toISOString(),
-            expiresAt: expiresAt.toISOString(),
+            expiresAt: Timestamp.fromDate(expiresAt),
           },
         });
 

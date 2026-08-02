@@ -4,7 +4,7 @@ import { Link, useParams } from "react-router-dom";
 import subjectsData from "../data/subjectsData";
 import { fetchPlatformSubjects } from "../utils/storage";
 import { getStudent } from "../services/studentService";
-import { isSubscriptionActive, canAccessSubject } from "../utils/studentRepository";
+import { canAccessSubject } from "../utils/studentRepository";
 import { Loading } from "../components/Loading.jsx";
 
 function SubjectDetails() {

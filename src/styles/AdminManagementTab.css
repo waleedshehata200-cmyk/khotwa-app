@@ -1,0 +1,56 @@
+@import "../styles/variables.css";
+
+/* ── Admin Management Tab ── */
+
+.management-intro {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-relaxed);
+  margin-bottom: var(--space-5);
+}
+
+.form-row-flex {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--space-5);
+}
+
+@media (max-width: 768px) {
+  .form-row-flex {
+    grid-template-columns: 1fr;
+  }
+}
+
+.admin-alert {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-4);
+}
+
+.admin-alert-error {
+  background: var(--color-danger-light);
+  border: 1px solid var(--color-danger);
+  color: var(--color-danger);
+}
+
+.admin-alert-success {
+  background: var(--color-success-light);
+  border: 1px solid var(--color-success);
+  color: var(--color-success);
+}
+
+.loading-state,
+.empty-state {
+  color: var(--text-muted);
+  text-align: center;
+  padding: var(--space-8);
+}
+
+.admin-table td code {
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-xs);
+  background: var(--bg-tertiary);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}

@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { fetchSubscriptionPlans, saveSubscriptionPlans } from "../../utils/plansRepository";
 import { Loading } from "../Loading.jsx";
+import { useToast } from "../../contexts/useToast.js";
+import "../../styles/AdminPlansTab.css";
 
 export default function AdminPlansTab() {
+  const showToast = useToast();
   const [plans, setPlans] = useState([]);
   const [plansLoading, setPlansLoading] = useState(false);
 
@@ -32,59 +35,59 @@ export default function AdminPlansTab() {
 
   function handleSavePlans() {
     saveSubscriptionPlans(plans);
-    alert("تم حفظ أسعار الباقات بنجاح.");
+    showToast("تم حفظ أسعار الباقات بنجاح.", "success");
   }
 
-  return (
+return (
     <>
       <h1>إدارة أسعار الاشتراك</h1>
-      <p style={{ color: "#64748b", marginBottom: "20px" }}>
+      <p className="plans-intro">
         عدّل الأسعار والمزايا كما تشاء. التغييرات تُحفظ فوراً وتظهر للطلاب.
       </p>
       {plansLoading ? <Loading text="جاري تحميل الباقات..." /> : (
-        <div style={{ display: "grid", gap: "24px" }}>
+        <div className="plans-grid">
           {plans.map((plan) => (
-            <div key={plan.id} style={{ background: "#fff", border: plan.popular ? "2px solid #2563eb" : "1px solid #e2e8f0", borderRadius: "16px", padding: "24px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-                <h3 style={{ margin: 0, color: "#1e293b" }}>{plan.name}</h3>
-                <label style={{ display: "flex", alignItems: "center", gap: "6px", cursor: "pointer" }}>
-                  <input type="checkbox" checked={plan.popular} onChange={(e) => handlePlanChange(plan.id, "popular", e.target.checked)} style={{ accentColor: "#2563eb" }} />
-                  <span style={{ fontSize: "13px", color: "#64748b" }}>الأكثر شيوعاً</span>
+            <div key={plan.id} className={`plan-card ${plan.popular ? "popular" : ""}`}>
+              <div className="plan-card-header">
+                <h3>{plan.name}</h3>
+                <label htmlFor={`plan-popular-${plan.id}`} className="popular-checkbox-label">
+                  <input id={`plan-popular-${plan.id}`} type="checkbox" checked={plan.popular} onChange={(e) => handlePlanChange(plan.id, "popular", e.target.checked)} />
+                  <span>الأكثر شيوعاً</span>
                 </label>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "12px", marginBottom: "16px" }}>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label>السعر (جنيه)</label>
-                  <input type="number" value={plan.price} onChange={(e) => handlePlanChange(plan.id, "price", Number(e.target.value))} min="0" />
+              <div className="plan-fields-grid">
+                <div className="form-group">
+                  <label htmlFor={`plan-price-${plan.id}`}>السعر (جنيه)</label>
+                  <input id={`plan-price-${plan.id}`} type="number" value={plan.price} onChange={(e) => handlePlanChange(plan.id, "price", Number(e.target.value))} min="0" />
                 </div>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label>المدة</label>
-                  <input type="text" value={plan.period} onChange={(e) => handlePlanChange(plan.id, "period", e.target.value)} placeholder="شهر" />
+                <div className="form-group">
+                  <label htmlFor={`plan-period-${plan.id}`}>المدة</label>
+                  <input id={`plan-period-${plan.id}`} type="text" value={plan.period} onChange={(e) => handlePlanChange(plan.id, "period", e.target.value)} placeholder="شهر" />
                 </div>
-                <div className="form-group" style={{ margin: 0 }}>
-                  <label>خصم (اختياري)</label>
-                  <input type="text" value={plan.discount || ""} onChange={(e) => handlePlanChange(plan.id, "discount", e.target.value)} placeholder="وفر 16%" />
+                <div className="form-group">
+                  <label htmlFor={`plan-discount-${plan.id}`}>خصم (اختياري)</label>
+                  <input id={`plan-discount-${plan.id}`} type="text" value={plan.discount || ""} onChange={(e) => handlePlanChange(plan.id, "discount", e.target.value)} placeholder="وفر 16%" />
                 </div>
               </div>
 
-              <div className="form-group" style={{ margin: 0 }}>
-                <label>المزايا (ميزة في كل سطر)</label>
+              <div className="form-group">
+                <label htmlFor={`plan-features-${plan.id}`}>المزايا (ميزة في كل سطر)</label>
                 <textarea
+                  id={`plan-features-${plan.id}`}
+                  className="plan-features-textarea"
                   value={(plan.features || []).join("\n")}
                   onChange={(e) => handlePlanFeaturesChange(plan.id, e.target.value)}
                   rows="5"
-                  style={{ fontSize: "14px" }}
                 />
               </div>
             </div>
           ))}
-
-          <button onClick={handleSavePlans} className="btn-admin-submit-large" style={{ maxWidth: "300px", margin: "0 auto" }}>
-            💾 حفظ الأسعار
-          </button>
         </div>
       )}
+      <button onClick={handleSavePlans} className="btn-admin-submit-large save-plans-btn">
+        💾 حفظ الأسعار
+      </button>
     </>
   );
 }

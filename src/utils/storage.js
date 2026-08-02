@@ -21,6 +21,9 @@ export {
   invalidateSubjectsCache,
   saveSubjectToPlatform,
   deleteSubjectFromPlatform,
+  deriveStages,
+  buildSubjectFromForm,
+  updateSubjectInList,
 } from "./subjectsRepository.js";
 
 export { sanitizeHTML } from "./sanitizers.js";
@@ -36,6 +39,13 @@ export {
   saveQuizAnswers,
   deleteQuizAnswers,
 } from "./quizAnswersRepository.js";
+
+export {
+  stripQuizAnswers,
+  fetchQuizQuestions,
+  saveQuizQuestions,
+  deleteQuizQuestions,
+} from "./quizQuestionsRepository.js";
 
 export {
   fetchSubscriptionPlans,

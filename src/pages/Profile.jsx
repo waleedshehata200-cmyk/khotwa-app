@@ -4,6 +4,7 @@ import { getStudentData, saveStudentData } from "../utils/storage";
 import { isSubscriptionActive } from "../utils/studentRepository";
 import { stageOptions, getStageFromGrade } from "../utils/educationConstants";
 import { Loading } from "../components/Loading.jsx";
+import { useToast } from "../contexts/useToast.js";
 import "../styles/Profile.css";
 
 const allAchievements = [
@@ -19,6 +20,7 @@ const allAchievements = [
 ];
 
 function Profile() {
+  const showToast = useToast();
   const [student, setStudent] = useState(null);
   const [loading, setLoading] = useState(true);
   const [isEditing, setIsEditing] = useState(false);
@@ -68,7 +70,7 @@ function Profile() {
       await saveStudentData(updatedStudent);
       setStudent(updatedStudent);
       setIsEditing(false);
-      alert("تم حفظ البيانات الشخصية بنجاح!");
+      showToast("تم حفظ البيانات الشخصية بنجاح!");
     } catch (error) {
       console.error("خطأ أثناء حفظ البيانات:", error);
       setSaveError("حدث خطأ أثناء الحفظ، حاول مرة أخرى.");
@@ -119,24 +121,24 @@ function Profile() {
           ) : (
             <form onSubmit={handleSave} className="profile-form-edit">
               <div className="form-group">
-                <label>الاسم بالكامل:</label>
-                <input type="text" value={name} onChange={(e) => setName(e.target.value)} required />
+                <label htmlFor="profile-name">الاسم بالكامل:</label>
+                <input id="profile-name" type="text" value={name} onChange={(e) => setName(e.target.value)} required />
               </div>
               <div className="form-group">
-                <label>البريد الإلكتروني:</label>
-                <input type="email" value={email} disabled style={{ opacity: 0.6, cursor: "not-allowed" }} />
+                <label htmlFor="profile-email">البريد الإلكتروني:</label>
+                <input id="profile-email" type="email" value={email} disabled style={{ opacity: 0.6, cursor: "not-allowed" }} />
                 <small style={{ color: "#94a3b8", fontSize: "12px" }}>لا يمكن تعديل البريد الإلكتروني من هنا. تواصل معنا لتغييره.</small>
               </div>
               <div className="form-group">
-                <label>المرحلة:</label>
-                <select value={stage} onChange={(e) => handleStageChange(e.target.value)}>
+                <label htmlFor="profile-stage">المرحلة:</label>
+                <select id="profile-stage" value={stage} onChange={(e) => handleStageChange(e.target.value)}>
                   <option value="prep">المرحلة الإعدادية</option>
                   <option value="secondary">المرحلة الثانوية</option>
                 </select>
               </div>
               <div className="form-group">
-                <label>الصف الدراسي:</label>
-                <select value={grade} onChange={(e) => setGrade(e.target.value)}>
+                <label htmlFor="profile-grade">الصف الدراسي:</label>
+                <select id="profile-grade" value={grade} onChange={(e) => setGrade(e.target.value)}>
                   {stageOptions[stage].grades.map((g) => (
                     <option key={g} value={g}>{g}</option>
                   ))}

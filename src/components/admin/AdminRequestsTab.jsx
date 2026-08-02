@@ -4,6 +4,8 @@ import {
   processSubscriptionRequest,
 } from "../../utils/subscriptionRequestsRepository";
 import { Loading } from "../Loading.jsx";
+import { useToast } from "../../contexts/useToast.js";
+import "../../styles/AdminRequestsTab.css";
 
 const PAGE_SIZE = 20;
 
@@ -12,18 +14,23 @@ export default function AdminRequestsTab() {
   const [requestsLoading, setRequestsLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
+  const [lastDoc, setLastDoc] = useState(null);
+  const [hasMore, setHasMore] = useState(false);
+  const showToast = useToast();
 
-  const loadRequests = useCallback(async () => {
+  const loadRequests = useCallback(async (append = false, fromDoc = null) => {
     setRequestsLoading(true);
     try {
-      const reqs = await fetchAllSubscriptionRequests();
-      setSubscriptionRequests(reqs);
+      const result = await fetchAllSubscriptionRequests(PAGE_SIZE, append ? (fromDoc ?? lastDoc) : null);
+      setSubscriptionRequests((prev) => append ? [...prev, ...result.requests] : result.requests);
+      setLastDoc(result.lastDoc);
+      setHasMore(result.hasMore);
     } catch (e) {
       console.error(e);
     } finally {
       setRequestsLoading(false);
     }
-  }, []);
+  }, [lastDoc]);
 
   useEffect(() => {
     loadRequests();
@@ -32,10 +39,12 @@ export default function AdminRequestsTab() {
   async function handleProcessRequest(requestId, action) {
     try {
       await processSubscriptionRequest(requestId, action);
-      alert(action === "approve" ? "تم تفعيل الاشتراك بنجاح." : "تم رفض الطلب.");
-      loadRequests();
+      showToast(action === "approve" ? "تم تفعيل الاشتراك بنجاح." : "تم رفض الطلب.", "success");
+      // إعادة تحميل كاملة بعد المعالجة
+      await loadRequests(false, null);
     } catch (e) {
-      alert("حدث خطأ أثناء معالجة الطلب.");
+      console.error(e);
+      showToast("حدث خطأ أثناء معالجة الطلب.", "error");
     }
   }
 
@@ -81,7 +90,7 @@ export default function AdminRequestsTab() {
   return (
     <>
       <h1>طلبات الاشتراك {pendingCount > 0 ? `(${pendingCount})` : ""}</h1>
-      <p style={{ color: "#64748b", marginBottom: "20px" }}>
+      <p className="requests-intro">
         مراجعة وتفعيل طلبات الاشتراك من الطلاب.
       </p>
 
@@ -90,21 +99,13 @@ export default function AdminRequestsTab() {
         <div style={{ marginBottom: "16px" }}>
           <input
             type="text"
+            className="search-box"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="بحث بالبريد أو اسم الباقة..."
-            style={{
-              width: "100%",
-              maxWidth: "400px",
-              padding: "10px 14px",
-              borderRadius: "8px",
-              border: "1px solid #cbd5e1",
-              fontSize: "14px",
-              boxSizing: "border-box",
-            }}
           />
           {searchTerm && (
-            <span style={{ color: "#64748b", fontSize: "13px", marginRight: "12px" }}>
+            <span className="search-results-count">
               {filteredRequests.length} نتيجة
             </span>
           )}
@@ -113,80 +114,39 @@ export default function AdminRequestsTab() {
 
       {requestsLoading ? <Loading text="جاري تحميل الطلبات..." /> : (
         filteredRequests.length === 0 ? (
-          <p style={{ color: "#94a3b8", textAlign: "center", padding: "40px" }}>
+          <p className="empty-state">
             {searchTerm ? "لا توجد نتائج مطابقة." : "لا توجد طلبات اشتراك حالياً."}
           </p>
         ) : (
           <>
-            <div style={{ display: "grid", gap: "12px" }}>
+            <div className="requests-list">
               {paginatedRequests.map((req) => (
-                <div key={req.id} style={{
-                  background: req.status === "pending" ? "#fff" : "#f8fafc",
-                  border: `1px solid ${req.status === "pending" ? "#f59e0b" : "#e2e8f0"}`,
-                  borderRadius: "12px",
-                  padding: "16px 20px",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "12px",
-                }}>
-                  <div>
-                    <p style={{ fontWeight: "bold", color: "#1e293b", margin: 0 }}>
-                      {req.userEmail || req.userId}
-                    </p>
-                    <p style={{ color: "#64748b", fontSize: "14px", margin: "4px 0" }}>
-                      باقة: <strong>{req.planName}</strong> — {req.planPrice} جنيه
-                    </p>
-                    <p style={{ fontSize: "12px", color: "#94a3b8", margin: 0 }}>
-                      {req.createdAt?.toDate ? new Date(req.createdAt.toDate()).toLocaleString("ar-EG") : "تاريخ غير محدد"}
-                    </p>
+                <div key={req.id} className={`request-card ${req.status}`}>
+                  <div className="request-info">
+                    <p className="user-email">{req.userEmail || req.userId}</p>
+                    <p className="plan-details">باقة: <strong>{req.planName}</strong> — {req.planPrice} جنيه</p>
+                    <p className="request-date">{req.createdAt?.toDate ? new Date(req.createdAt.toDate()).toLocaleString("ar-EG") : "تاريخ غير محدد"}</p>
                   </div>
-                  <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <div className="request-actions">
                     {req.status === "pending" ? (
                       <>
                         <button
                           type="button"
                           onClick={() => handleProcessRequest(req.id, "approve")}
-                          style={{
-                            padding: "8px 16px",
-                            borderRadius: "8px",
-                            border: "none",
-                            background: "#16a34a",
-                            color: "#fff",
-                            fontWeight: "bold",
-                            cursor: "pointer",
-                            fontSize: "14px",
-                          }}
+                          className="btn-approve"
                         >
                           تفعيل
                         </button>
                         <button
                           type="button"
                           onClick={() => handleProcessRequest(req.id, "reject")}
-                          style={{
-                            padding: "8px 16px",
-                            borderRadius: "8px",
-                            border: "none",
-                            background: "#ef4444",
-                            color: "#fff",
-                            fontWeight: "bold",
-                            cursor: "pointer",
-                            fontSize: "14px",
-                          }}
+                          className="btn-reject"
                         >
                           رفض
                         </button>
                       </>
                     ) : (
-                      <span style={{
-                        padding: "6px 14px",
-                        borderRadius: "20px",
-                        fontSize: "13px",
-                        fontWeight: "bold",
-                        background: req.status === "approved" ? "#dcfce7" : "#fee2e2",
-                        color: req.status === "approved" ? "#16a34a" : "#ef4444",
-                      }}>
+                      <span className={`status-badge ${req.status === "approved" ? "approved" : "rejected"}`}>
                         {req.status === "approved" ? "مُفعَّل" : "مرفوض"}
                       </span>
                     )}
@@ -197,41 +157,39 @@ export default function AdminRequestsTab() {
 
             {/* Pagination */}
             {totalPages > 1 && (
-              <div style={{ display: "flex", justifyContent: "center", gap: "8px", marginTop: "20px" }}>
+              <div className="pagination">
                 <button
                   type="button"
                   disabled={currentPage === 1}
                   onClick={() => setCurrentPage((p) => p - 1)}
-                  style={{
-                    padding: "8px 14px",
-                    borderRadius: "6px",
-                    border: "1px solid #cbd5e1",
-                    background: currentPage === 1 ? "#f1f5f9" : "#fff",
-                    color: currentPage === 1 ? "#94a3b8" : "#334155",
-                    cursor: currentPage === 1 ? "default" : "pointer",
-                    fontSize: "14px",
-                  }}
+                  className="pagination-btn"
                 >
                   السابق
                 </button>
-                <span style={{ padding: "8px 14px", color: "#64748b", fontSize: "14px" }}>
+                <span className="pagination-page">
                   {currentPage} / {totalPages}
                 </span>
                 <button
                   type="button"
                   disabled={currentPage === totalPages}
                   onClick={() => setCurrentPage((p) => p + 1)}
-                  style={{
-                    padding: "8px 14px",
-                    borderRadius: "6px",
-                    border: "1px solid #cbd5e1",
-                    background: currentPage === totalPages ? "#f1f5f9" : "#fff",
-                    color: currentPage === totalPages ? "#94a3b8" : "#334155",
-                    cursor: currentPage === totalPages ? "default" : "pointer",
-                    fontSize: "14px",
-                  }}
+                  className="pagination-btn"
                 >
                   التالي
+                </button>
+              </div>
+            )}
+
+            {/* Load More من Firestore */}
+            {hasMore && (
+              <div style={{ textAlign: "center", marginTop: "16px" }}>
+                <button
+                  type="button"
+                  onClick={() => loadRequests(true)}
+                  disabled={requestsLoading}
+                  className="load-more-btn"
+                >
+                  {requestsLoading ? "جارٍ التحميل..." : "تحميل المزيد"}
                 </button>
               </div>
             )}

@@ -1,17 +1,18 @@
 // أداة ترحيل البيانات القديمة
 // تنقل روابط الفيديو والـ PDF من subjects إلى lessonMedia collection
-// وتنقل إجابات الاختبارات إلى quizAnswers collection (نسخة احتياطية لـ Cloud Functions مستقبلاً)
+// وتنقل إجابات الاختبارات إلى quizAnswers collection
+// وتنقل أسئلة الاختبارات (بدون إجابات) إلى quizQuestions collection
 import { saveLessonMedia } from "./lessonMediaRepository";
 import { saveQuizAnswers } from "./quizAnswersRepository";
+import { saveQuizQuestions } from "./quizQuestionsRepository";
 
 /**
  * ترحيل بيانات المواد القديمة.
  * تفحص كل المواد وتنقل:
  * - روابط الفيديو والـ PDF من الدروس إلى lessonMedia
- * - إجابات الاختبارات إلى quizAnswers (نسخة احتياطية)
- * 
- * ملاحظة: الإجابات تفضل في subjects للتصحيح التلقائي الحالي
- * 
+ * - إجابات الاختبارات إلى quizAnswers (للتصحيح الخادمي)
+ * - أسئلة الاختبارات (بدون إجابات) إلى quizQuestions (للعرض)
+ *
  * @param {Array} subjects - قائمة المواد الدراسية
  * @returns {Object} نتيجة الترحيل
  */
@@ -19,6 +20,7 @@ export async function migrateLegacyData(subjects) {
   const results = {
     mediaMigrated: 0,
     quizAnswersMigrated: 0,
+    quizQuestionsMigrated: 0,
     errors: [],
   };
 
@@ -35,10 +37,9 @@ export async function migrateLegacyData(subjects) {
         
         if (hasVideo || hasPdf) {
           try {
-            await saveLessonMedia(lesson.id, {
+            await saveLessonMedia(subject.id, lesson.id, {
               video: hasVideo ? lesson.video : null,
               pdf: hasPdf ? lesson.pdf : null,
-              subjectId: subject.id,
             });
             results.mediaMigrated++;
           } catch (error) {
@@ -46,7 +47,7 @@ export async function migrateLegacyData(subjects) {
           }
         }
 
-        // ترحيل إجابات الاختبارات (نسخة احتياطية لـ Cloud Functions)
+        // ترحيل إجابات الاختبارات (للتصحيح الخادمي)
         const quiz = lesson.quiz || [];
         if (quiz.length > 0) {
           // تحقق لو في أسئلة فيها إجابات
@@ -54,12 +55,20 @@ export async function migrateLegacyData(subjects) {
           
           if (hasAnswers) {
             try {
-              // احفظ الإجابات في collection المحمي (نسخة احتياطية)
-              await saveQuizAnswers(lesson.id, quiz);
+              // احفظ الإجابات في collection المحمي (للتصحيح الخادمي)
+              await saveQuizAnswers(subject.id, lesson.id, quiz);
               results.quizAnswersMigrated++;
             } catch (error) {
               results.errors.push(`خطأ في ترحيل إجابات الدرس "${lesson.title}": ${error.message}`);
             }
+          }
+
+          // ترحيل أسئلة العرض (بدون إجابات) إلى quizQuestions
+          try {
+            await saveQuizQuestions(subject.id, lesson.id, { questions: quiz });
+            results.quizQuestionsMigrated++;
+          } catch (error) {
+            results.errors.push(`خطأ في ترحيل أسئلة الدرس "${lesson.title}": ${error.message}`);
           }
         }
       }

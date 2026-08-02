@@ -37,6 +37,23 @@ class ErrorBoundary extends Component {
               نعتذر عن هذا الخطأ. جرّس تحديث الصفحة أو تواصل معنا لو استمرت
               المشكلة.
             </p>
+            {this.state.error && (
+              <p
+                dir="ltr"
+                style={{
+                  fontSize: "12px",
+                  color: "#94a3b8",
+                  backgroundColor: "#f1f5f9",
+                  padding: "8px 12px",
+                  borderRadius: "6px",
+                  marginBottom: "24px",
+                  overflowWrap: "anywhere",
+                  direction: "ltr",
+                }}
+              >
+                {String(this.state.error.message || this.state.error)}
+              </p>
+            )}
             <button
               type="button"
               onClick={() => {

@@ -4,19 +4,25 @@ import { BrowserRouter } from "react-router-dom";
 
 import App from "./App.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
+import { ToastProvider } from "./contexts/ToastContext.jsx";
 import "./index.css";
 
-// تأجيل تحميل AOS بعد أول رسم
-import("aos").then((mod) => {
-  mod.default.init({ duration: 900, once: true });
-});
-import("aos/dist/aos.css");
+// تسجيل Service Worker للتخزين المؤقت (وضع الإنتاج فقط)
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker
+      .register("/sw.js")
+      .catch((error) => console.error("تعذر تسجيل Service Worker:", error));
+  });
+}
 
 createRoot(document.getElementById("root")).render(
   <StrictMode>
     <BrowserRouter>
       <ErrorBoundary>
-        <App />
+        <ToastProvider>
+          <App />
+        </ToastProvider>
       </ErrorBoundary>
     </BrowserRouter>
   </StrictMode>

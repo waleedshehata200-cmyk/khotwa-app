@@ -11,15 +11,33 @@ import {
 const QUIZ_ANSWERS_COLLECTION = "quizAnswers";
 
 /**
- * يجيب إجابات اختبار درس محدد.
- * يُستدعى وقت الاختبار للتصحيح التلقائي.
+ * يبني مفتاح المستند المركّب من subjectId و lessonId.
+ * يمنع تداخل معرفات الدروس الرقمية المتكررة بين المواد المختلفة.
  */
-export async function fetchQuizAnswers(lessonId) {
+export function quizAnswersKey(subjectId, lessonId) {
+  return `${String(subjectId)}:${String(lessonId)}`;
+}
+
+/**
+ * يجيب إجابات اختبار درس محدد.
+ * يُستدعى وقت الاختبار للتصحيح التلقائي (من وظيفة التصحيح أو لوحة الأدمن).
+ */
+export async function fetchQuizAnswers(subjectId, lessonId) {
   try {
-    const snap = await getDoc(doc(db, QUIZ_ANSWERS_COLLECTION, String(lessonId)));
+    const compositeKey = quizAnswersKey(subjectId, lessonId);
+    let snap = await getDoc(
+      doc(db, QUIZ_ANSWERS_COLLECTION, compositeKey)
+    );
     if (snap.exists()) {
-      const data = snap.data();
-      return data.answers || [];
+      return snap.data().answers || [];
+    }
+
+    // توافق مع البيانات القديمة المخزنة بالمفتاح المفرد
+    snap = await getDoc(
+      doc(db, QUIZ_ANSWERS_COLLECTION, String(lessonId))
+    );
+    if (snap.exists()) {
+      return snap.data().answers || [];
     }
   } catch (error) {
     console.error("تعذر جلب إجابات الاختبار:", error);
@@ -28,13 +46,13 @@ export async function fetchQuizAnswers(lessonId) {
 }
 
 /**
- * يحفظ إجابات اختبار درس.
+ * يحفظ إجابات اختبار درس بالمفتاح المركّب.
  * يُستدعى من لوحة الأدمن عند إضافة/تعديل أسئلة.
  */
-export async function saveQuizAnswers(lessonId, questions) {
+export async function saveQuizAnswers(subjectId, lessonId, questions) {
   try {
     // نستخرج الإجابات فقط من الأسئلة
-    const answers = questions.map((q) => ({
+    const answers = (questions || []).map((q) => ({
       id: q.id,
       type: q.type || "mcq",
       correct: q.correct,
@@ -42,8 +60,10 @@ export async function saveQuizAnswers(lessonId, questions) {
       modelAnswer: q.modelAnswer || null,
     }));
 
-    await setDoc(doc(db, QUIZ_ANSWERS_COLLECTION, String(lessonId)), {
+    const key = quizAnswersKey(subjectId, lessonId);
+    await setDoc(doc(db, QUIZ_ANSWERS_COLLECTION, key), {
       lessonId: String(lessonId),
+      subjectId: String(subjectId),
       answers,
       updatedAt: new Date().toISOString(),
     });
@@ -55,12 +75,13 @@ export async function saveQuizAnswers(lessonId, questions) {
 }
 
 /**
- * يحذف إجابات اختبار درس.
+ * يحذف إجابات اختبار درس (بالمفتاح المركّب).
  * يُستدعى من لوحة الأدمن عند حذف درس.
  */
-export async function deleteQuizAnswers(lessonId) {
+export async function deleteQuizAnswers(subjectId, lessonId) {
   try {
-    await deleteDoc(doc(db, QUIZ_ANSWERS_COLLECTION, String(lessonId)));
+    const compositeKey = quizAnswersKey(subjectId, lessonId);
+    await deleteDoc(doc(db, QUIZ_ANSWERS_COLLECTION, compositeKey));
     return true;
   } catch (error) {
     console.error("تعذر حذف إجابات الاختبار:", error);
