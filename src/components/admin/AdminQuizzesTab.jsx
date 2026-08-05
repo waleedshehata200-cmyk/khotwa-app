@@ -65,38 +65,38 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
   }
 
   async function addQuestionsToLesson(newQuestions) {
-    // احفظ الأسئلة كاملة (مع الإجابات) في subjects
-    onSubjectsChange((curr) =>
-      curr.map((s) => {
-        if (String(s.id) !== String(quizSubjectId)) return s;
-        return {
-          ...s,
-          units: (s.units || []).map((u) => ({
-            ...u,
-            lessons: (u.lessons || []).map((l) => {
-              if (String(l.id) !== String(quizLessonId)) return l;
-              const updatedQuiz = [...(l.quiz || []), ...newQuestions];
-              return { ...l, quiz: updatedQuiz };
-            }),
-          })),
-        };
-      })
-    );
-
-    // اجمع كل أسئلة الدرس الحالية من subjects
-    const allQuestions = [];
-    onSubjectsChange((curr) => {
-      const subject = curr.find((s) => String(s.id) === String(quizSubjectId));
-      if (subject) {
-        (subject.units || []).forEach((u) => {
-          (u.lessons || []).forEach((l) => {
-            if (String(l.id) === String(quizLessonId)) {
-              allQuestions.push(...(l.quiz || []));
-            }
-          });
-        });
-      }
+    // ابنِ النسخة المحدثة من subjects محلياً أولاً (بدل قراءتها عبر setState بلا return،
+    // وهو ما كان يمسح الحالة كلها إلى undefined ويسبب كراش في باقي التابات)
+    const updatedSubjects = subjects.map((s) => {
+      if (String(s.id) !== String(quizSubjectId)) return s;
+      return {
+        ...s,
+        units: (s.units || []).map((u) => ({
+          ...u,
+          lessons: (u.lessons || []).map((l) => {
+            if (String(l.id) !== String(quizLessonId)) return l;
+            const updatedQuiz = [...(l.quiz || []), ...newQuestions];
+            return { ...l, quiz: updatedQuiz };
+          }),
+        })),
+      };
     });
+
+    // تحديث واحد فقط للحالة، بالقيمة الجاهزة مباشرة
+    onSubjectsChange(updatedSubjects);
+
+    // اجمع كل أسئلة الدرس الحالية من نفس النسخة المحدثة محلياً
+    const allQuestions = [];
+    const subject = updatedSubjects.find((s) => String(s.id) === String(quizSubjectId));
+    if (subject) {
+      (subject.units || []).forEach((u) => {
+        (u.lessons || []).forEach((l) => {
+          if (String(l.id) === String(quizLessonId)) {
+            allQuestions.push(...(l.quiz || []));
+          }
+        });
+      });
+    }
 
     // subjects مخزنة بدون إجابات — نعيد دمج الإجابات المحفوظة من quizAnswers
     const existing = await fetchQuizAnswers(quizSubjectId, quizLessonId);
@@ -183,23 +183,21 @@ export default function AdminQuizzesTab({ subjects, onSubjectsChange }) {
         newQuestions.push({ id: generateId(), type: "essay", question: qText, modelAnswer: modelLine ? modelLine.replace(/^الإجابة النموذجية\s*:?\s*/, "") : "" });
         return;
       }
-      const optPattern = /^\(?[أابجدهـ]\)?\s*[-).:]?\s*/;
-      const numPattern = /^\d+[-).]\s*/;
+      // يقبل ترقيم بالحروف العربية (أ) ب) ج) د)) أو بالأرقام (1) 2) 3) 4))
+      const optPattern = /^\(?([أإآابجدهـ]|\d+)\)?\s*[-).:]?\s*/;
       let qText = "";
       const parsed = [];
-      lines.forEach((line) => {
-       if (/^السؤال\s*:?\s*/.test(line)) {
-  qText = line.replace(/^السؤال\s*:?\s*/, "").trim();
-  return;
-}
-        if (numPattern.test(line)) {
-          // سطر مرقّم مثل "1) ما عاصمة مصر؟" — يعتبر نص السؤال أو عنصراً
-          if (!qText) {
-            qText = line.replace(numPattern, "").trim();
-          }
+      lines.forEach((line, lineIndex) => {
+        if (/^السؤال\s*:?\s*/.test(line)) {
+          qText = line.replace(/^السؤال\s*:?\s*/, "").trim();
           return;
         }
         if (optPattern.test(line)) {
+          // أول سطر مرقّم في الكتلة ولسه معندناش نص سؤال ولا "السؤال:" ← يعتبر هو نص السؤال
+          if (!qText && lineIndex === 0 && /^\d/.test(line)) {
+            qText = line.replace(optPattern, "").trim();
+            return;
+          }
           const isCorrect = line.includes("✅") || /\(صح\)/.test(line);
           parsed.push({ text: line.replace(optPattern, "").replace(/✅/g, "").replace(/\(صح\)/g, "").trim(), isCorrect });
           return;
